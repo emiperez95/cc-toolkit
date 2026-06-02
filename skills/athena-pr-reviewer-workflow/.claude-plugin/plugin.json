@@ -1,0 +1,11 @@
+{
+  "name": "athena-pr-reviewer-workflow",
+  "version": "0.1.0",
+  "description": "Workflow-mode PR reviewer — main thread stays clean while 7 parallel specialists, batched verifiers, and a synthesis pass run inside a background workflow. Reuses prompts/scripts from the athena-pr-reviewer skill.",
+  "author": {
+    "name": "Emiliano Perez"
+  },
+  "repository": "https://github.com/emiperez95/claude-agents",
+  "license": "MIT",
+  "keywords": ["github", "pr", "pull-request", "review", "workflow", "background", "multi-agent"]
+}

@@ -44,6 +44,11 @@
       "description": "Skill: Multi-LLM PR reviewer with 8 parallel reviewers (Gemini + Codex + 6 Claude specialists)"
     },
     {
+      "name": "athena-pr-reviewer-workflow",
+      "source": "./skills/athena-pr-reviewer-workflow",
+      "description": "Skill: Background-mode PR reviewer — Opus specialists + Sonnet batched verifiers + Sonnet synthesis pass run inside a Workflow, keeping reviewer agents out of main-thread context"
+    },
+    {
       "name": "harvest-timesheet",
       "source": "./skills/harvest-timesheet",
       "description": "Skill: Automate Harvest timesheet filling from Google Calendar meetings"
