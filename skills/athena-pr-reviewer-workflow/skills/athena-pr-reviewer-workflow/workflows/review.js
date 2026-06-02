@@ -1,7 +1,7 @@
 export const meta = {
   name: 'athena-pr-reviewer-workflow',
-  description: 'PR review pipeline: gather context, run Claude specialists in parallel, single-pass verify each finding, return curated structured report. Reuses prompts/scripts installed at ~/.claude/skills/athena-pr-reviewer/.',
-  whenToUse: 'Invoke when reviewing a PR via workflow-mode athena. args: { prNumber: number (required), jiraTicket?: string, reviewers?: string[] }. Defaults to all 7 Claude specialists.',
+  description: 'PR review pipeline with full artifact persistence: gather → 7 Opus specialists → Sonnet batched verifiers → Sonnet synthesis. Each stage writes its output to /tmp/athena-review-${PR}/ for forensics. Reuses prompts/scripts installed at ~/.claude/skills/athena-pr-reviewer/.',
+  whenToUse: 'Invoke when reviewing a PR via workflow-mode athena. args: { prNumber: number (required), repoPath: string (required, absolute path to PR repo checkout), jiraTicket?: string, reviewers?: string[] }. Defaults to all 7 Claude specialists.',
   phases: [
     { title: 'Gather' },
     { title: 'Review' },
@@ -61,12 +61,13 @@ const GATHER_SCHEMA = {
   additionalProperties: false,
   properties: {
     workDir: { type: 'string' },
-    context: { type: 'string' },
-    diff: { type: 'string' },
+    contextChars: { type: 'integer', minimum: 0 },
+    diffChars: { type: 'integer', minimum: 0 },
+    diffLines: { type: 'integer', minimum: 0 },
     ok: { type: 'boolean' },
     notes: { type: 'string' },
   },
-  required: ['workDir', 'context', 'diff', 'ok'],
+  required: ['workDir', 'ok'],
 }
 
 const FINDING_SCHEMA = {
@@ -156,20 +157,25 @@ Step 1: Run this single Bash command (the cd is required — gather-context.sh u
 
 The script creates /tmp/athena-review-${prNumber}/ with context.md + diff.patch (plus other support files we don't need here).
 
-Step 2: After it completes successfully, Read both files in FULL:
-  - /tmp/athena-review-${prNumber}/context.md
-  - /tmp/athena-review-${prNumber}/diff.patch
+Step 2: Verify both files exist, capture sizes, and create the subdirectories downstream agents will write to. Run this single Bash command:
+
+  wc -c /tmp/athena-review-${prNumber}/context.md /tmp/athena-review-${prNumber}/diff.patch && \
+  wc -l /tmp/athena-review-${prNumber}/diff.patch && \
+  mkdir -p /tmp/athena-review-${prNumber}/reviews /tmp/athena-review-${prNumber}/verdicts
+
+Do NOT read the file contents — downstream reviewers will Read them directly.
 
 Step 3: Return JSON matching the schema:
-  - workDir: "/tmp/athena-review-${prNumber}" (kept for debug; downstream agents will not use it)
-  - context: the full string content of context.md
-  - diff: the full string content of diff.patch
+  - workDir: "/tmp/athena-review-${prNumber}"
+  - contextChars: byte count of context.md
+  - diffChars: byte count of diff.patch
+  - diffLines: line count of diff.patch
   - ok: true
-  - notes: one-line summary (e.g. "gathered 12 files, 340 lines diff")
+  - notes: one-line summary
 
-If the script fails or either file is missing, set ok=false and put the error in notes (context/diff can be empty strings).
+If the script fails or either file is missing, set ok=false and put the error in notes.
 
-CRITICAL: Return the FULL file contents, not summaries. Downstream reviewers depend on the complete diff and context.`,
+CRITICAL: Do NOT inline the file contents in your response. Just confirm sizes + that subdirs exist.`,
   { label: 'gather-context', schema: GATHER_SCHEMA }
 )
 
@@ -182,57 +188,51 @@ if (!gather || !gather.ok) {
 }
 
 const workDir = gather.workDir
-const contextText = gather.context
-const diffText = gather.diff
-log(`Context loaded in-memory (${contextText.length} chars context, ${diffText.length} chars diff). workDir=${workDir} for debug only.`)
+const contextPath = `${workDir}/context.md`
+const diffPath = `${workDir}/diff.patch`
+const reviewsDir = `${workDir}/reviews`
+const verdictsDir = `${workDir}/verdicts`
+const synthesisPath = `${workDir}/synthesis.json`
+log(`Context files ready at ${workDir} (${gather.contextChars} chars context, ${gather.diffChars} chars diff, ${gather.diffLines} lines). Reviewers will Read from disk and Write findings to ${reviewsDir}/<key>.json.`)
 
 // -------- helpers ------------------------------------------------------------
 
 function reviewerPrompt(spec) {
+  const outPath = `${reviewsDir}/${spec.key}.json`
   return `You are the "${spec.key}" Claude specialist in a multi-reviewer PR review pipeline.
 
 Steps:
 1. Read your reviewer instructions from this file: ${PROMPTS_DIR}/${spec.promptFile}
-2. Use the PR context and diff INLINED below — do NOT Read any files for context.md or diff.patch.
-3. Perform the review following your prompt's guidance.
-4. Return structured JSON matching the schema. Set reviewerKey="${spec.key}".
+2. Read the PR context (in full) from: ${contextPath}
+3. Read the annotated diff (in full) from: ${diffPath}
+4. Perform the review following your prompt's guidance.
+5. Use the Write tool to save your findings JSON to: ${outPath}
+   - Content: a JSON document matching the structured-output schema (reviewerKey, findings[], optional skipped/skipReason/notes), pretty-printed with 2-space indentation.
+6. Return the SAME JSON as your structured output. Set reviewerKey="${spec.key}".
 
 Rules:
 - Only include findings with confidence >= 50 (per your prompt's confidence guide).
 - Cite file:line using the diff's line-number annotations.
-- For requirements-checker: if acceptance criteria in the context below are missing or only vague freeform prose, return { reviewerKey: "${spec.key}", skipped: true, skipReason: "insufficient AC quality", findings: [] }.
-- Do NOT write any files. Your structured return value IS the result.
-
-================================================================================
-PR CONTEXT (context.md)
-================================================================================
-${contextText}
-
-================================================================================
-ANNOTATED DIFF (diff.patch — lines prefixed with line numbers, +/- markers)
-================================================================================
-${diffText}
-================================================================================
-END OF INLINED DATA
-================================================================================`
+- For requirements-checker: if acceptance criteria in the context are missing or only vague freeform prose, save { reviewerKey: "${spec.key}", skipped: true, skipReason: "insufficient AC quality", findings: [] } to ${outPath} and return the same.
+- The Write to ${outPath} is REQUIRED (artifact persistence). The structured return is also required (workflow consumes it directly).`
 }
 
-function verifierBatchPrompt(reviewerKey, findings) {
-  const findingsBlock = findings.map((f, i) => `[Finding ${i}]
-- file: ${f.file}
-- line: ${f.line ?? 'unspecified'}
-- severity: ${f.severity}
-- confidence: ${f.confidence}
-- issue: ${f.issue}
-- impact: ${f.impact || '(not provided)'}
-- fix: ${f.fix}`).join('\n\n')
-
+function verifierBatchPrompt(reviewerKey, findingsCount) {
+  const inPath = `${reviewsDir}/${reviewerKey}.json`
+  const outPath = `${verdictsDir}/${reviewerKey}.json`
   return `You are BATCH-verifying ALL findings from the "${reviewerKey}" reviewer against the actual diff.
 
-Read your verifier guidance from this file: ${PROMPTS_DIR}/verifier.md
-The diff (ground truth) is INLINED below — do NOT Read any diff file.
+Read these in order:
+1. Verifier guidance: ${PROMPTS_DIR}/verifier.md
+2. Annotated diff (ground truth): ${diffPath}
+3. Findings to verify: ${inPath}
+   - The file contains: { reviewerKey, findings: [{ file, line, severity, confidence, issue, impact, fix }, ...] }
+   - Treat each findings[i] as having findingId = i (0-based array index).
+   - There are ${findingsCount} findings; you must return EXACTLY ${findingsCount} verdicts.
 
-For EACH finding below, return one verdict. Set findingId to the finding's 0-based index from its "[Finding N]" header.
+After deciding all verdicts, use the Write tool to save the verdicts JSON to: ${outPath}
+  - Content: { reviewerKey: "${reviewerKey}", verdicts: [...] }, pretty-printed with 2-space indentation.
+Then return the SAME JSON as your structured output.
 
 ================================================================================
 VERDICT RULES (these OVERRIDE the "default to VERIFIED" guidance in verifier.md)
@@ -254,21 +254,9 @@ Critical:
 
 When you cannot tell whether code supports the claim because the diff is incomplete or the cited location isn't in the diff at all, lean toward PARTIAL with reason "cannot fully verify from diff alone" — not VERIFIED, not REJECTED.
 
-Return JSON: { reviewerKey: "${reviewerKey}", verdicts: [...] } with EXACTLY ${findings.length} verdicts — one per finding, findingId matching the index above. Do not skip findings.
+Return JSON: { reviewerKey: "${reviewerKey}", verdicts: [...] } with EXACTLY ${findingsCount} verdicts — one per finding, findingId matching its array index in ${inPath}. Do not skip findings.
 
-In each verdict's "reason" field, be specific: cite the diff line or quote the code that grounds (or fails to ground) the finding.
-
-================================================================================
-FINDINGS TO VERIFY (${findings.length} total)
-================================================================================
-${findingsBlock}
-================================================================================
-ANNOTATED DIFF (diff.patch — ground truth)
-================================================================================
-${diffText}
-================================================================================
-END OF INLINED DATA
-================================================================================`
+In each verdict's "reason" field, be specific: cite the diff line or quote the code that grounds (or fails to ground) the finding.`
 }
 
 function synthesisPrompt(verifiedFindings) {
@@ -300,14 +288,13 @@ Rules:
 VERIFIED FINDINGS (${verifiedFindings.length} total)
 ================================================================================
 ${list}
+================================================================================
 
-================================================================================
-ANNOTATED DIFF (for grounding "same issue?" judgments)
-================================================================================
-${diffText}
-================================================================================
-END OF INLINED DATA
-================================================================================
+Read the annotated diff for grounding "same issue?" judgments from: ${diffPath}
+
+After deciding groups, use the Write tool to save the groups JSON to: ${synthesisPath}
+  - Content: { groups: [...] }, pretty-printed with 2-space indentation.
+Then return the SAME JSON as your structured output.
 
 Return JSON matching the schema. Every finding ID 0..${verifiedFindings.length - 1} must appear in exactly one group's memberFindingIds.`
 }
@@ -326,7 +313,7 @@ const perReviewer = await pipeline(
   }),
   async (review, spec) => {
     if (!review || review.skipped || !review.findings?.length) return []
-    const batch = await agent(verifierBatchPrompt(spec.key, review.findings), {
+    const batch = await agent(verifierBatchPrompt(spec.key, review.findings.length), {
       label: `verify-batch:${spec.key}`,
       phase: 'Verify',
       schema: BATCH_VERDICT_SCHEMA,
@@ -469,11 +456,13 @@ const themeCounts = {}
 const multiReviewerCount = filteredGroups.filter(g => g.reviewersCount >= 2).length
 for (const g of filteredGroups) themeCounts[g.theme] = (themeCounts[g.theme] || 0) + 1
 
-return {
+const reportPath = `${workDir}/report.json`
+const finalReport = {
   ok: true,
   prNumber,
   jiraTicket: jiraTicket || null,
   workDir,
+  reportPath,
   reviewersRun: SPECIALISTS.map(s => s.key),
   reviewersWithNoFindings: skippedReviewers,
   totals: {
@@ -497,6 +486,42 @@ return {
     reviewer: p.reviewer,
     verdictReason: p.verdict?.reason,
   })),
+  artifactPaths: {
+    contextPath,
+    diffPath,
+    reviewsDir,
+    verdictsDir,
+    synthesisPath,
+  },
   // Rejected findings are hallucinations filtered out by the verifier — intentionally
   // not surfaced to the main thread. totals.rejected is the pipeline-health signal.
 }
+
+// Persist the assembled final report to disk so external consumers (forensics,
+// archival, replay) have one canonical artifact alongside the per-stage files.
+await agent(
+  `Use the Write tool to save the JSON below to: ${reportPath}
+
+The content must be the exact JSON document (pretty-printed with 2-space indent). Do not add commentary, do not modify any field.
+
+After Writing, return { saved: true, path: "${reportPath}" }.
+
+JSON to save:
+${JSON.stringify(finalReport, null, 2)}`,
+  {
+    label: 'save-report',
+    phase: 'Synthesize',
+    model: 'haiku',
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        saved: { type: 'boolean' },
+        path: { type: 'string' },
+      },
+      required: ['saved', 'path'],
+    },
+  }
+)
+
+return finalReport

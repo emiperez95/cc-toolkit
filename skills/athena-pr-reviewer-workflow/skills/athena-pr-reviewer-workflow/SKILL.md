@@ -38,6 +38,7 @@ TodoWrite([
   {content: "Launch workflow", status: "pending", activeForm: "Launching workflow"},
   {content: "Wait for completion", status: "pending", activeForm: "Waiting for workflow"},
   {content: "Present report", status: "pending", activeForm: "Presenting report"},
+  {content: "Add main-thread opinion", status: "pending", activeForm: "Forming opinion on findings"},
 ])
 ```
 
@@ -177,7 +178,28 @@ Group findings by `theme`. Within each theme, sort by severity then confidence (
 
 Multi-reviewer groups (`reviewersCount >= 2`) deserve emphasis — they're the strongest quality signal in the pipeline. Surface that fact in the theme heading if applicable: `### {theme} — flagged by N reviewers`.
 
-If `totals.verified === 0`, present a brief "no findings" summary and skip the address-findings step.
+If `totals.verified === 0`, present a brief "no findings" summary and skip the opinion + address-findings steps.
+
+## 5b. Your opinion (main-thread synthesis)
+
+Before handing control to the user, add your own take. The workflow agents only saw the PR diff + context.md — you have more: the surrounding repo, prior conversation, the user's intent, what's been touched recently, what's reasonable to fix now vs. later. Use that.
+
+After the findings table, write a section like:
+
+```markdown
+## My take
+
+{2-4 sentences. Pick the most important angle.}
+
+- **Worth fixing now:** {findings or themes you'd prioritize, and why — reference file:line}
+- **Worth deferring or skipping:** {findings that look real but aren't worth the churn here, and why — reference file:line}
+- **Partial findings I'd surface:** {any from the Suggestions section that look genuinely useful}
+- **What the workflow may have missed:** {anything you notice that the reviewers couldn't see — e.g. how this PR interacts with code outside the diff, prior decisions in this repo, an in-flight refactor}
+```
+
+Be specific. "All findings look real" is not opinion — it's a non-answer. If you genuinely have no extra signal beyond the report, say so explicitly ("Nothing to add — the report covers it") and move on.
+
+Read files from the repo when needed to ground your opinion (the workflow's `workDir` artifacts are also available for inspection: `reviews/<key>.json`, `verdicts/<key>.json`, `synthesis.json`).
 
 ## 6. Offer to address findings
 
