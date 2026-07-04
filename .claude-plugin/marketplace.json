@@ -39,14 +39,9 @@
       "description": "Command: Leverage Gemini's massive context window for large codebase analysis"
     },
     {
-      "name": "athena-pr-reviewer",
-      "source": "./skills/athena-pr-reviewer",
-      "description": "Skill: Multi-LLM PR reviewer with 8 parallel reviewers (Gemini + Codex + 6 Claude specialists)"
-    },
-    {
       "name": "athena-pr-reviewer-workflow",
       "source": "./skills/athena-pr-reviewer-workflow",
-      "description": "Skill: Background-mode PR reviewer — Opus specialists + Sonnet batched verifiers + Sonnet synthesis pass run inside a Workflow, keeping reviewer agents out of main-thread context"
+      "description": "Skill: PR reviewer — 7 Opus specialists + Sonnet batched verifiers + Sonnet synthesis run inside a background Workflow, keeping reviewer agents out of main-thread context and returning a themed, verified findings report"
     },
     {
       "name": "harvest-timesheet",

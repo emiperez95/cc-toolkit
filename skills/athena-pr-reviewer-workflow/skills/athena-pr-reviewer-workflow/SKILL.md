@@ -1,6 +1,6 @@
 ---
 name: athena-pr-reviewer-workflow
-description: PR review that runs in a background workflow — keeps reviewer agents out of main-thread context, returns a synthesized themed report. USED when the user explicitly mentions "workflow review", "background review", "workflow-mode review", or asks for athena via workflow (e.g. "review PR X with workflow", "/athena-workflow"). For implicit "review PR X" without a workflow keyword, let the original athena-pr-reviewer skill handle it instead.
+description: PROACTIVELY USED when reviewing a PR, branch, or Jira story. Runs a multi-reviewer code review in a background workflow (7 parallel Opus specialists → Sonnet batched verifiers → Sonnet synthesis), keeping reviewer agents out of main-thread context and returning a synthesized themed report with an actionable walkthrough. Triggers on "review PR X", "review this branch", "review CSD-123", "workflow review", "background review", or "/athena-workflow".
 allowed-tools:
   - Bash
   - Read
@@ -11,21 +11,15 @@ allowed-tools:
 
 # Athena PR Reviewer — Workflow Edition
 
-Background-mode PR review. The heavy lifting (7 parallel Opus specialists + 7 batched Sonnet verifiers + 1 Sonnet synthesis pass) runs inside a Workflow, so main-thread context only sees the curated final report. Reuses prompts/scripts installed by the `athena-pr-reviewer` skill.
+Background-mode PR review — the default athena reviewer. The heavy lifting (7 parallel Opus specialists + 7 batched Sonnet verifiers + 1 Sonnet synthesis pass) runs inside a Workflow, so main-thread context only sees the curated final report. Prompts and scripts are bundled in this skill (`~/.claude/skills/athena-pr-reviewer-workflow/{prompts,scripts}`) — no other skill is required.
 
 ## When to invoke
 
-Only when the user explicitly references workflow mode. Examples:
-- "workflow review PR 2923"
-- "background review CSD-2591"
-- "review this branch workflow-mode"
-- "/athena-workflow"
-
-If the user says just "review PR X" without a workflow keyword, do NOT invoke this skill — let the original `athena-pr-reviewer` handle it.
-
-## Prerequisite
-
-This skill depends on `athena-pr-reviewer` being installed (it reuses the prompts and scripts at `~/.claude/skills/athena-pr-reviewer/`). If that path doesn't exist, tell the user to install it and stop.
+Any time the user asks to review a PR, branch, or Jira story. Examples:
+- "review PR 2923"
+- "review this branch"
+- "review CSD-2591"
+- "workflow review PR 2923" / "background review CSD-2591" / "/athena-workflow"
 
 ## Progress tracking
 
@@ -257,8 +251,8 @@ Stop. The report stands as-is.
 2. Repo lookup → workflow launched
 3. Same flow as above
 
-**User:** "review PR 2923" (no workflow keyword)
-- Do NOT invoke this skill. Defer to `athena-pr-reviewer`.
+**User:** "review PR 2923"
+- Same flow — this is the default reviewer. No workflow keyword needed.
 
 ## Notes
 

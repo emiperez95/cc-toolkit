@@ -1,7 +1,7 @@
 {
   "name": "athena-pr-reviewer-workflow",
   "version": "0.1.0",
-  "description": "Workflow-mode PR reviewer — main thread stays clean while 7 parallel specialists, batched verifiers, and a synthesis pass run inside a background workflow. Reuses prompts/scripts from the athena-pr-reviewer skill.",
+  "description": "PR reviewer that runs in a background workflow — main thread stays clean while 7 parallel Opus specialists, batched Sonnet verifiers, and a synthesis pass produce a themed, verified findings report. Self-contained (bundles its own reviewer prompts + context scripts).",
   "author": {
     "name": "Emiliano Perez"
   },

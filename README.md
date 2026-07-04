@@ -12,7 +12,7 @@ Install all plugins from the marketplace:
 Or install individual plugins:
 ```bash
 /plugin marketplace add emiperez95/cc-toolkit:atlas-jira-analyst
-/plugin marketplace add emiperez95/cc-toolkit:athena-pr-reviewer
+/plugin marketplace add emiperez95/cc-toolkit:athena-pr-reviewer-workflow
 ```
 
 ## Available Plugins
@@ -40,7 +40,7 @@ Or install individual plugins:
 
 | Name | Description |
 |------|-------------|
-| **athena-pr-reviewer** | Multi-LLM PR reviewer with up to 8 parallel reviewers (auto-detects available LLM providers) |
+| **athena-pr-reviewer-workflow** | PR reviewer that runs in a background workflow — 7 Opus specialists + Sonnet verifiers + Sonnet synthesis, returning a themed verified-findings report |
 | **harvest-timesheet** | Automate Harvest timesheet filling from Google Calendar meetings |
 
 **Harvest Timesheet Features:**
@@ -52,28 +52,13 @@ Or install individual plugins:
 - Config stored at `~/.claude/harvest-timesheet.local.md`
 
 **Athena Features:**
-- 6 specialized Claude reviewers (comments, tests, errors, types, general, simplifier)
-- Optional Gemini and Codex reviewers (auto-detected, gracefully skipped if not installed)
-- Dynamic reviewer selection UI - choose which reviewers to run
+- 7 specialized Claude reviewers on Opus (comments, tests, errors, types, general, simplifier, requirements-checker)
+- Runs entirely inside a background Workflow — reviewer agents stay out of main-thread context
+- Batched Sonnet verifiers act as a hallucination filter (VERIFIED / PARTIAL / REJECTED)
+- Sonnet synthesis pass groups findings across reviewers into emergent themes; cross-reviewer agreement boosts severity
 - Annotated diff with explicit line numbers for accurate references
-- Verification step to filter hallucinated findings
-- Consensus boosting for issues flagged by multiple reviewers
-
-**Athena Auto-Approved Permissions:**
-
-This plugin includes a `PermissionRequest` hook that auto-approves specific operations to reduce permission prompts. You will still be asked to confirm:
-1. Skill invocation ("Use skill athena-pr-reviewer?")
-2. Reviewer selection (which reviewers to run)
-
-The following are auto-approved with strict pattern matching:
-
-| Operation | Pattern | Security |
-|-----------|---------|----------|
-| Bash scripts | Exact paths: `~/.claude/skills/athena-pr-reviewer/scripts/*.sh` | Only skill's own scripts |
-| Review outputs | Regex: `/tmp/athena-review-[0-9]+/reviews/[a-z][a-z0-9-]*.md` | Only PR work directory |
-| Work files | Exact: `context.md`, `diff.patch`, `verified-findings.md`, `rejected.md` | Limited file set |
-
-To disable auto-approval, remove the `hooks/` directory from the plugin.
+- Full artifact persistence under `/tmp/athena-review-<PR>/` for forensics
+- Self-contained: bundles its own reviewer prompts and context-gathering scripts
 
 ## Requirements
 
@@ -82,8 +67,6 @@ To disable auto-approval, remove the `hooks/` directory from the plugin.
 - **rclone**: Required for Google Drive agent (clio-docs-oracle)
 - **Notion MCP**: Required for Notion agent (minerva-notion-oracle)
 - **Chrome DevTools MCP**: Required for harvest-timesheet (bundled with plugin)
-- **Gemini CLI**: Optional, enhances athena-pr-reviewer
-- **Codex CLI**: Optional, enhances athena-pr-reviewer
 
 ## License
 

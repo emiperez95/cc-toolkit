@@ -1,6 +1,6 @@
 export const meta = {
   name: 'athena-pr-reviewer-workflow',
-  description: 'PR review pipeline with full artifact persistence: gather → 7 Opus specialists → Sonnet batched verifiers → Sonnet synthesis. Each stage writes its output to /tmp/athena-review-${PR}/ for forensics. Reuses prompts/scripts installed at ~/.claude/skills/athena-pr-reviewer/.',
+  description: 'PR review pipeline with full artifact persistence: gather → 7 Opus specialists → Sonnet batched verifiers → Sonnet synthesis. Each stage writes its output to /tmp/athena-review-${PR}/ for forensics. Prompts + scripts are bundled in this skill at ~/.claude/skills/athena-pr-reviewer-workflow/.',
   whenToUse: 'Invoke when reviewing a PR via workflow-mode athena. args: { prNumber: number (required), repoPath: string (required, absolute path to PR repo checkout), jiraTicket?: string, reviewers?: string[] }. Defaults to all 7 Claude specialists.',
   phases: [
     { title: 'Gather' },
@@ -51,8 +51,8 @@ if (SPECIALISTS.length === 0) {
   throw new Error(`No matching specialists for requested reviewers: ${JSON.stringify(requestedReviewers)}`)
 }
 
-const PROMPTS_DIR = '~/.claude/skills/athena-pr-reviewer/prompts'
-const SCRIPTS_DIR = '~/.claude/skills/athena-pr-reviewer/scripts'
+const PROMPTS_DIR = '~/.claude/skills/athena-pr-reviewer-workflow/prompts'
+const SCRIPTS_DIR = '~/.claude/skills/athena-pr-reviewer-workflow/scripts'
 
 // -------- schemas ------------------------------------------------------------
 
