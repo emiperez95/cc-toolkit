@@ -1,9 +1,11 @@
 ---
 name: athena-pr-reviewer-workflow
-description: PROACTIVELY USED when reviewing a PR, branch, or Jira story. Runs a multi-reviewer code review in a background workflow (7 parallel Opus specialists → Sonnet batched verifiers → Sonnet synthesis), keeping reviewer agents out of main-thread context and returning a synthesized themed report with an actionable walkthrough. Triggers on "review PR X", "review this branch", "review CSD-123", "workflow review", "background review", or "/athena-workflow".
+description: PROACTIVELY USED when reviewing a PR, branch, or Jira story. Runs a multi-reviewer code review in a background workflow (7 parallel Opus specialists → Sonnet batched verifiers → Sonnet synthesis), keeping reviewer agents out of main-thread context and returning a synthesized themed report. Then adapts to PR ownership — a fix/explain walkthrough for your own PR, or a pass/request-changes verdict plus an offer to post the findings as PR comments for someone else's. Triggers on "review PR X", "review this branch", "review CSD-123", "workflow review", "background review", or "/athena-workflow".
 allowed-tools:
   - Bash
   - Read
+  - Edit
+  - Write
   - Workflow
   - AskUserQuestion
   - TodoWrite
@@ -29,10 +31,12 @@ Initialize a short todo list:
 TodoWrite([
   {content: "Resolve PR target", status: "in_progress", activeForm: "Resolving PR target"},
   {content: "Resolve repo path", status: "pending", activeForm: "Resolving repo path"},
+  {content: "Determine PR ownership", status: "pending", activeForm: "Determining PR ownership"},
   {content: "Launch workflow", status: "pending", activeForm: "Launching workflow"},
   {content: "Wait for completion", status: "pending", activeForm: "Waiting for workflow"},
   {content: "Present report", status: "pending", activeForm: "Presenting report"},
   {content: "Add main-thread opinion", status: "pending", activeForm: "Forming opinion on findings"},
+  {content: "Post-review flow (fix walkthrough or verdict + comments)", status: "pending", activeForm: "Running post-review flow"},
 ])
 ```
 
@@ -71,6 +75,22 @@ Detection order:
    done | head -1
    ```
 3. If still nothing, ask via AskUserQuestion for the absolute path.
+
+## 2b. Determine PR ownership
+
+This decides the post-review flow (section 6). Compare the PR author to the authenticated GitHub user:
+
+```bash
+PR_AUTHOR=$(gh pr view ${PR_NUM} --repo ${OWNER}/${REPO} --json author --jq '.author.login')
+ME=$(gh api user --jq '.login')
+# isMine = ( "$PR_AUTHOR" == "$ME" )
+```
+
+Remember `isMine` (and `PR_AUTHOR`) for section 6:
+- **`isMine == true`** → your own PR: run the **fix/explain walkthrough** (6a).
+- **`isMine == false`** → someone else's PR: give a **verdict + offer to comment** (6b). Do NOT offer to edit their code.
+
+If the author can't be resolved (deleted account, API hiccup), default to `isMine == false` (the safer, read-only branch) and note the assumption to the user.
 
 ## 3. Launch the workflow
 
@@ -172,7 +192,9 @@ Group findings by `theme`. Within each theme, sort by severity then confidence (
 
 Multi-reviewer groups (`reviewersCount >= 2`) deserve emphasis — they're the strongest quality signal in the pipeline. Surface that fact in the theme heading if applicable: `### {theme} — flagged by N reviewers`.
 
-If `totals.verified === 0`, present a brief "no findings" summary and skip the opinion + address-findings steps.
+If `totals.verified === 0`, present a brief "no findings" summary and skip the "My take" section. Then:
+- **`isMine`** → nothing to address; stop.
+- **not `isMine`** → the verdict is a clean **Pass**; jump to 6b and offer to post an approving / "LGTM" review.
 
 ## 5b. Your opinion (main-thread synthesis)
 
@@ -193,9 +215,22 @@ After the findings table, write a section like:
 
 Be specific. "All findings look real" is not opinion — it's a non-answer. If you genuinely have no extra signal beyond the report, say so explicitly ("Nothing to add — the report covers it") and move on.
 
+If `isMine == false`, angle the take toward the merge decision — what actually blocks vs. what's a nit — since it becomes the rationale for your section-6b verdict.
+
 Read files from the repo when needed to ground your opinion (the workflow's `workDir` artifacts are also available for inspection: `reviews/<key>.json`, `verdicts/<key>.json`, `synthesis.json`).
 
-## 6. Offer to address findings
+## 6. Post-review flow (branches on PR ownership)
+
+Use `isMine` from section 2b:
+
+- **`isMine == true`** → **6a. Fix / explain walkthrough** (you're the author — help land fixes).
+- **`isMine == false`** → **6b. Verdict + offer to comment** (you're the reviewer — give a verdict and offer to record it on the PR; never edit their code).
+
+The "My take" from 5b feeds both branches — for 6a it prioritizes what to fix; for 6b it's the basis of the verdict.
+
+---
+
+### 6a. Your PR — fix / explain walkthrough
 
 After the report, ask via AskUserQuestion:
 
@@ -207,9 +242,7 @@ Options:
 - **Walk through one by one** (Recommended): present each theme's findings, decide fix/skip per item.
 - **I'm done**: keep the report, no fixes.
 
-### 6a. Walk through
-
-Replace todos with one per theme:
+**Walk through:** Replace todos with one per theme:
 
 ```
 TodoWrite([
@@ -232,24 +265,95 @@ Once a theme's findings are all addressed (fixed or skipped), mark its todo `com
 
 **Do not accumulate uncommitted changes across findings.** Each fix is its own commit (small, isolated, easy to revert).
 
-### 6b. Done
+**Done:** stop. The report stands as-is.
 
-Stop. The report stands as-is.
+---
+
+### 6b. Someone else's PR — verdict + offer to comment
+
+You're the reviewer, not the author. Do **not** edit their code or offer to. Instead give a verdict and offer to record it on the PR.
+
+**Step 1 — Decide a verdict** (your recommendation, grounded in the "My take" opinion):
+
+- **Request changes** — any VERIFIED finding is **Critical** or **High** (or a High flagged by ≥2 reviewers). Something in this PR should not merge as-is.
+- **Pass** — only Medium/Low findings, or none. Note remaining nits but nothing blocking.
+
+Present it on its own line with one sentence of rationale:
+
+```markdown
+## Verdict: Request changes
+{one-sentence rationale — name the blocking finding(s) by file:line}
+```
+
+**Step 2 — Offer to record it** via AskUserQuestion:
+
+```
+I recommend {verdict}. How should I record this on PR #{prNumber} by @{PR_AUTHOR}?
+```
+
+Options:
+- **Post a review with inline comments** (event = {verdict}) — *(Recommended)* one PR review: each finding as an inline comment on its `file:line`, plus a summary body carrying the verdict + any findings that don't map to a diff line.
+- **Post one summary comment** — a single general PR comment with all findings + verdict, no approval state.
+- **Don't post** — verdict + opinion stay in this chat.
+
+(The user can pick "Other" to flip the verdict — e.g. "post it but as Approve".)
+
+**Step 3a — Post a review with inline comments.** Map verdict → event: `Request changes → REQUEST_CHANGES`, `Pass → APPROVE` (or `COMMENT` if the user prefers not to approve). Build the payload — inline `comments` only for findings whose `file` + `line` fall inside the PR diff (a `line` outside the diff makes GitHub reject the **whole** review with 422). Put `line: null` findings, partial findings, and anything off-diff into the `body` instead.
+
+Write the payload to `${workDir}/pr-review-payload.json`:
+
+```jsonc
+{
+  "event": "REQUEST_CHANGES",              // or APPROVE / COMMENT
+  "body": "## Athena review — {verdict}\n\n{summary + any off-diff findings, markdown}",
+  "comments": [
+    { "path": "src/foo.ts", "line": 42, "side": "RIGHT",
+      "body": "**High** — {issue}\n\nSuggested fix: {fix}" }
+  ]
+}
+```
+
+Post it:
+
+```bash
+gh api --method POST repos/${OWNER}/${REPO}/pulls/${PR_NUM}/reviews \
+  --input ${workDir}/pr-review-payload.json
+```
+
+If it fails with **422** (a comment line isn't in the diff), move the offending comment(s) into `body` and retry, or fall back to Step 3b. Report the posted review URL from the API response.
+
+**Step 3b — Post one summary comment.** Build the same findings + verdict as markdown and post a single general comment:
+
+```bash
+gh pr comment ${PR_NUM} --repo ${OWNER}/${REPO} --body-file ${workDir}/pr-comment.md
+```
+
+**Step 3c — Don't post.** Stop; the verdict stands in the conversation.
+
+**Confirmation:** posting a review, an approval, or a comment is an outward-facing action on someone else's PR — only do it through the AskUserQuestion choice above. Never post without that explicit selection.
 
 ## Examples
 
-**User:** "workflow review PR 2923"
+**User:** "workflow review PR 2923" (PR authored by the user)
 1. PR 2923, Jira CSD-2591 extracted from title
 2. Repo path resolved (cwd or search)
-3. Workflow launched, runId returned
-4. Wait for notification (typically 3-8 min from scratch, faster on resume)
-5. Themed report presented with multi-reviewer emphasis
-6. Offer walk-through
+3. Ownership: `author == me` → `isMine = true`
+4. Workflow launched, runId returned
+5. Wait for notification (typically 3-8 min from scratch, faster on resume)
+6. Themed report + "My take" presented with multi-reviewer emphasis
+7. **6a** — offer the fix/explain walkthrough
+
+**User:** "review PR 4102" (PR authored by a teammate)
+1. PR 4102 resolved
+2. Repo path resolved
+3. Ownership: `author != me` → `isMine = false`
+4. Workflow launched → report + "My take" presented
+5. **6b** — verdict (e.g. "Request changes" for a High finding), then offer to post a review with inline comments, a summary comment, or nothing
 
 **User:** "background review CSD-2591"
 1. `gh pr list --search CSD-2591` → PR found
-2. Repo lookup → workflow launched
-3. Same flow as above
+2. Repo lookup → ownership check → workflow launched
+3. Same flow as above, branching on ownership
 
 **User:** "review PR 2923"
 - Same flow — this is the default reviewer. No workflow keyword needed.
