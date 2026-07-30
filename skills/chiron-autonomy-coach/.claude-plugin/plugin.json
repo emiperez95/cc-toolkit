@@ -1,0 +1,11 @@
+{
+  "name": "chiron-autonomy-coach",
+  "version": "0.1.0",
+  "description": "Reads local Claude Code + hive telemetry and prescribes the next action for running agents with less supervision. Six deterministic checks over Prometheus, Loki, DuckDB, the transcript corpus and hive's activity log; at most three findings per run, each with a written artifact and a scored prediction. Cedes cost totals to /usage, prompt friction to /insights, and config hygiene to /doctor.",
+  "author": {
+    "name": "Emiliano Perez"
+  },
+  "repository": "https://github.com/emiperez95/claude-agents",
+  "license": "MIT",
+  "keywords": ["telemetry", "observability", "otel", "prometheus", "loki", "hive", "agents", "autonomy", "permissions", "worktrees"]
+}

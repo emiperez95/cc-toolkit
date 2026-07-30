@@ -1,6 +1,9 @@
 {
   "name": "cc-toolkit",
-  "owner": { "name": "Emiliano Perez", "email": "emiliano@wyeworks.com" },
+  "owner": {
+    "name": "Emiliano Perez",
+    "email": "emiliano@wyeworks.com"
+  },
   "description": "Workflow automation agents, commands, and skills for Jira, GitHub, Notion, and Google Drive",
   "plugins": [
     {
@@ -41,12 +44,17 @@
     {
       "name": "athena-pr-reviewer-workflow",
       "source": "./skills/athena-pr-reviewer-workflow",
-      "description": "Skill: PR reviewer — 7 Opus specialists + Sonnet batched verifiers + Sonnet synthesis run inside a background Workflow, keeping reviewer agents out of main-thread context and returning a themed, verified findings report"
+      "description": "Skill: PR reviewer \u2014 7 Opus specialists + Sonnet batched verifiers + Sonnet synthesis run inside a background Workflow, keeping reviewer agents out of main-thread context and returning a themed, verified findings report"
     },
     {
       "name": "harvest-timesheet",
       "source": "./skills/harvest-timesheet",
       "description": "Skill: Automate Harvest timesheet filling from Google Calendar meetings"
+    },
+    {
+      "name": "chiron-autonomy-coach",
+      "source": "./skills/chiron-autonomy-coach",
+      "description": "Skill: Reads local Claude Code + hive telemetry and prescribes the next action for running agents with less supervision"
     },
     {
       "name": "codex",

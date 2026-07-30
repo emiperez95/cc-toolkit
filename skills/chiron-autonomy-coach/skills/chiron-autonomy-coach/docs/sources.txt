@@ -1,0 +1,144 @@
+Prometheus HTTP API http://127.0.0.1:9090 — /api/v1/status/runtimeinfo, /api/v1/status/tsdb, /api/v1/labels, /api/v1/label/<name>/values, /api/v1/series, /api/v1/query, /api/v1/query_range (all 32 metric series individually probed with instant + max_over_time + increase + last_over_time + resets)
+Loki HTTP API http://127.0.0.1:3100 — /labels, /series, /config, /loki/api/v1/query, /loki/api/v1/query_range; full paged dumps of tool_result (667), api_request (732), user_prompt (68), assistant_response (426) written to scratchpad JSON for offline aggregation
+hive metrics exposition http://127.0.0.1:8375/metrics (111 hive_ lines, HTTP 200, 10196 bytes) — verified byte-for-byte equal to activity.jsonl all-time totals
+~/.hive/cache/activity.jsonl — 8,699 lines / 8,681 parsed / 9 malformed, 2026-07-01T12:39:41Z → 2026-07-30T02:56:13Z, event kinds focus 6407, blur 1795, window_close 179, window_open 124, web_view 104, web_blur 37, skip 25, window_freeze 4, window_thaw 4, session_kill 1, unskip 1
+~/.hive/cache/worktrees.json — 30 entries (clear-session 26, promobile-prosys 2, diorama-tactics 1, avateen-hub 1) with path/branch/session_name/created_at
+~/Projects/00-Personal/claude-logging/logs/claude_events.duckdb — read-only copy queried via duckdb CLI /opt/homebrew/bin/duckdb; all_events 208,243 rows and claude_events 13,524 rows; 2025-08-30 00:26:08 → 2026-07-30 02:14:25; 2,597 session_ids / 496 cwds / 304 tmux_sessions
+~/.claude*/projects/*/*.jsonl — 105 transcripts, 855MB, directory names decoded as cwd for the session_id → project join (7/7 cost-bearing sessions resolved, $0.00 unmapped)
+~/.claude/settings.json + 90 settings*.json files globbed across ~/.claude and ~/Projects — permission allow/deny/ask tallies (4,088 / 0 / 0)
+~/Projects/00-Personal/otel-lgtm-stack/docker-compose.yml, config/loki-config.yaml, .env — plus `docker inspect` on the running Prometheus container to read the effective --storage.tsdb.retention.time flag
+git log --since='2026-07-28 14:00' across hive / Eve-online / main / 03-agents; git -C <worktree> branch --merged origin/main on 8 sampled worktrees
+CronList tool — returned "No scheduled jobs"
+~/.claude/projects/**/*.jsonl and ~/.claude-work/projects/**/*.jsonl — 1,784 files, 852MB, 203,883 records parsed
+/tmp/hive-telemetry-probe/scan.py — corpus-wide schema/cost/token/error/git scan (runs in ~7s over the full corpus)
+/tmp/hive-telemetry-probe/outcomes.py — per-session outcome classification + human idle-gap distribution over 135 top-level sessions
+/tmp/hive-telemetry-probe/hive_act.py — hive activity.jsonl attention/concurrency analysis + transcript join validation
+~/.hive/cache/activity.jsonl — 8,681 events, 2026-07-01 to 2026-07-30
+~/Projects/00-Personal/claude-logging/logs/claude_events.duckdb — 2.4GB, tables claude_events + all_events, 2025-08-29 to 2026-07-30, partially still live
+1,539 subagent meta.json files under <session>/subagents/ — agentType + spawnDepth + toolUseId
+108 workflow manifests matching .*/workflows/wf_[^/]*\.json — 1,234 workflow_agent records in workflowProgress[]
+Prometheus http://127.0.0.1:9090 — claude_code_cost_usage_USD_total / claude_code_token_usage_tokens_total (confirmed near-empty, started today)
+https://code.claude.com/docs/en/monitoring-usage.md
+https://code.claude.com/docs/en/best-practices
+https://code.claude.com/docs/en/commands
+https://code.claude.com/docs/en/costs
+https://code.claude.com/docs/en/agent-teams
+https://code.claude.com/docs/en/agent-view
+https://code.claude.com/docs/en/scheduled-tasks
+https://code.claude.com/docs/en/routines
+https://code.claude.com/docs/en/sandboxing
+https://code.claude.com/docs/en/permissions
+https://code.claude.com/docs/en/hooks
+https://code.claude.com/docs/en/analytics
+https://platform.claude.com/docs/en/build-with-claude/claude-code-analytics-api
+https://www.anthropic.com/research/claude-code-expertise
+https://www.anthropic.com/engineering/building-c-compiler
+https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+https://claude.com/plugins/session-report
+https://code.claude.com/docs/en/agent-sdk/overview
+https://explainx.ai/blog/boris-cherny-steps-ai-adoption-claude-code-july-2026
+https://shellypalmer.com/2026/07/boris-chernys-steps-of-ai-adoption-a-roadmap/
+https://www.anthropic.com/research/measuring-agent-autonomy
+https://www.anthropic.com/engineering/claude-code-auto-mode
+https://support.claude.com/en/articles/14554000-claude-code-power-user-tips
+https://www.faros.ai/blog/claude-code-analytics
+https://addyosmani.com/blog/agentic-code-review/
+https://blog.bytebytego.com/p/an-ex-meta-l8s-agentic-engineering
+https://dev.to/lassiecoder/how-claude-codes-creator-ships-50-100-prs-per-week-4oeo
+https://blog.kilo.ai/p/how-7-kilo-code-engineers-run-up
+https://medium.com/madhukarkumar/how-i-use-claude-code-and-codex-to-ship-10-real-prs-a-day-5c226128f787
+https://imbue.com/blog/mngr_part_2
+https://findskill.ai/blog/claude-code-10-parallel-agents-week-1/
+https://medium.com/@evekhm/running-claude-code-autonomously-overnight-what-breaks-and-how-to-fix-it-3bee3bd958b5
+https://joshmoody.org/blog/number-of-agents/
+https://amux.io/guides/agentmaxxing/
+https://getunblocked.com/blog/scale-parallel-ai-agents/
+https://www.developersdigest.tech/blog/what-parallel-claude-agents-actually-cost
+https://devops.com/claude-code-routines-anthropics-answer-to-unattended-dev-automation/
+https://www.claudedirectory.org/blog/claude-code-permissions-guide
+https://alexop.dev/posts/claude-code-notification-hooks/
+https://www.augmentcode.com/guides/git-worktrees-parallel-ai-agent-execution
+https://metacircuits.substack.com/p/managing-parallel-coding-agents-without
+https://arxiv.org/html/2604.14228v1
+https://valueaddvc.com/blog/ai-coding-productivity-study-data-what-metr-mckinsey-and-github-actually-found-in-2026
+https://towardsdatascience.com/how-to-run-claude-code-agents-in-parallel/
+https://simonwillison.net/tags/parallel-agents/
+https://github.com/ryoppippi/ccusage
+https://ccusage.com/guide/statusline
+https://github.com/ColeMurray/claude-code-otel
+https://github.com/lucemia/claude-session-analyzer
+https://github.com/anthropics/claude-code/issues/42796
+https://github.com/dioptx/cctime
+https://github.com/hmenzagh/CCMeter
+https://github.com/yahav10/claude-insights
+https://dev.to/yahav10/i-built-a-cli-that-turns-claude-codes-insights-report-into-actionable-skills-rules-and-workflows-377
+https://www.mindstudio.ai/blog/claude-code-insights-command-workflow-audit
+https://www.skill-gallery.jp/en/blog/claude-code-insights-guide
+https://github.com/SomeStay07/claude-doctor-skill
+https://github.com/davila7/claude-code-templates
+https://medium.com/@dan.avila7/monitor-your-claude-code-usage-local-analytics-dashboard-2dee809d0f90
+https://github.com/sujankapadia/claude-code-analytics
+https://github.com/AeternaLabsHQ/claude-code-stats
+https://github.com/hoangsonww/Claude-Code-Agent-Monitor
+https://github.com/analyticendeavors/claude-usage-analytics
+https://github.com/aarora79/claude-code-usage-analyzer
+https://claude.com/blog/giving-admins-more-visibility-and-control-over-claude-usage-and-spend
+https://platform.claude.com/docs/en/manage-claude/claude-code-analytics-api
+https://aiagentsquare.com/blog/ai-agent-evaluation-metrics
+https://cloud.google.com/blog/products/ai-machine-learning/from-adoption-to-impact-putting-the-dora-ai-capabilities-model-to-work
+https://cloud.google.com/blog/products/ai-machine-learning/introducing-doras-inaugural-ai-capabilities-model
+https://www.swarmia.com/alternative/linearb/
+https://www.opslevel.com/resources/why-dora-metrics-arent-enough-for-engineering-teams
+https://www.faros.ai/blog/best-dora-metrics-tools-2026
+https://leaddev.com/reporting/dora-metrics-are-lying-to-you-and-ai-is-making-it-worse
+https://wetheflywheel.com/en/comparisons/linearb-vs-jellyfish-vs-swarmia/
+https://blog.debedb.com/2026/07/23/the-metric-that-graded-my-orchestration-a-c-and-what-it-was-actually-measuring/
+https://www.modernweblabs.com/en/insights/steps-of-ai-adoption
+https://www.buildthisnow.com/blog/models/claude-code-quality-regression-2026
+Software Engineering at Google, ch.7 'Measuring Engineering Productivity' (GSM framework, the four pre-measurement questions, QUANTS) — https://abseil.io/resources/swe-book/html/ch07.html
+Ivers N. et al. (2012), 'Audit and feedback: effects on professional practice and healthcare outcomes', Cochrane Database Syst Rev 6:CD000259 — https://www.cochranelibrary.com/cdsr/doi/10.1002/14651858.CD000259.pub3/full
+Kluger A.N. & DeNisi A. (1996), 'The Effects of Feedback Interventions on Performance', Psychological Bulletin 119(2):254-284 — https://mrbartonmaths.com/resourcesnew/8.%20Research/Marking%20and%20Feedback/The%20effects%20of%20feedback%20interventions.pdf
+Brehaut J.C. et al. (2016), 'Practice Feedback Interventions: 15 Suggestions for Optimizing Effectiveness', Annals of Internal Medicine — https://discovery.ucl.ac.uk/id/eprint/1477644/1/Brehaut%20Practice%20Feedback%20Interventions%20AAM%20combined.pdf
+Brown B. et al. (2019), 'Clinical Performance Feedback Intervention Theory (CP-FIT)', Implementation Science 14:40 — https://openaccess.city.ac.uk/id/eprint/22273/
+Dowding D. et al., 'Using Feedback Intervention Theory to Guide Clinical Dashboard Design' — https://pmc.ncbi.nlm.nih.gov/articles/PMC6371234/
+Gollwitzer P.M. & Sheeran P. (2006), 'Implementation Intentions and Goal Achievement: A Meta-Analysis of Effects and Processes' (d=.65, 94 tests) — https://www.sciencedirect.com/science/chapter/bookseries/abs/pii/S0065260106380021
+Etkin J. (2016), 'The Hidden Cost of Personal Quantification', Journal of Consumer Research 42(6):967-984 — https://marketing.wharton.upenn.edu/wp-content/uploads/2016/10/Etkin-Jordan-11-12-15-Hidden-Cost.pdf
+Epstein D.A. et al. (2016), 'Beyond Abandonment to Next Steps: Understanding and Designing for Life after Personal Informatics Tool Use', CHI '16 — https://pmc.ncbi.nlm.nih.gov/articles/PMC5428074/
+Choe E.K., Lee N.B., Lee B., Pratt W., Kientz J.A. (2014), 'Understanding quantified-selfers' practices in collecting and exploring personal data', CHI '14 — https://dl.acm.org/doi/10.1145/2556288.2557372
+Li I., Dey A., Forlizzi J. (2010), 'A stage-based model of personal informatics systems', CHI '10 — https://dl.acm.org/doi/10.1145/1753326.1753409
+Deci E.L., Koestner R., Ryan R.M. (1999), 'A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation', Psychological Bulletin — https://home.ubalt.edu/tmitch/642/articles%20syllabus/Deci%20Koestner%20Ryan%20meta%20IM%20psy%20bull%2099.pdf
+Manheim D. & Garrabrant S. (2018), 'Categorizing Variants of Goodhart's Law' — https://arxiv.org/abs/1803.04585
+Wayne H., 'Goodhart's Law in Software Engineering' — https://buttondown.com/hillelwayne/archive/goodharts-law-in-software-engineering/
+Forsgren N., Storey M-A., Maddila C., Zimmermann T., Butler J., Houck B. (2021), 'The SPACE of Developer Productivity', ACM Queue — https://queue.acm.org/detail.cfm?id=3454124
+DX / Abi Noda, 'SPACE is not a silver bullet' (Storey and Forsgren on SPACE misuse) — https://getdx.com/blog/space-framework-developer-experience/
+Noda A., Storey M-A., Forsgren N., Greiler M. (2023), 'DevEx: What Actually Drives Productivity', ACM Queue; and Greiler/Storey/Noda, 'An Actionable Framework for Understanding and Improving Developer Experience' — https://arxiv.org/abs/2205.06352
+DORA, 'DORA metrics: the four keys' — official misuse guidance — https://dora.dev/guides/dora-metrics-four-keys/
+DORA Research / DORA Core Model (capabilities → performance → outcomes) — https://dora.dev/research/
+DORA (2025), 'State of AI-assisted Software Development' — https://dora.dev/dora-report-2025/
+DORA AI Capabilities Model (seven amplifying capabilities) — https://dora.dev/ai/capabilities-model/report/ (summary via https://linearb.io/blog/dora-ai-capabilities-model-engineering-efficiency-apex-framework)
+METR (2025), 'Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity' — https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/ (arXiv:2507.09089)
+Beller M. et al., 'Mind the Gap: On the Relationship Between Automatically Measured and Self-Reported Productivity' — https://arxiv.org/abs/2012.07428
+The W. Edwards Deming Institute, 'The Funnel Experiment' — https://deming.org/explore/the-funnel-experiment/
+Advantive, 'SPC 101: The Problem with Tampering' — https://www.advantive.com/solutions/spc-software/spc-101/the-problem-with-tampering/
+Ries E., 'Vanity Metrics vs. Actionable Metrics' — https://tim.blog/2009/05/19/vanity-metrics-vs-actionable-metrics/
+de Groot M. et al. (2017), 'Single Subject (N-of-1) Research Design, Data Processing, and Personal Science', Methods Inf Med — https://quantifiedself.com/wp-content/uploads/deGroot-2017.pdf
+Lupton D. (2016), 'The Quantified Self: A Sociology of Self-Tracking', Polity — https://revisesociology.com/2018/09/21/quantified-self-lupton-summary/
+Direct telemetry probes: Prometheus 127.0.0.1:9090 (/api/v1/query, /query_range, /series, /targets, /label/__name__/values)
+Direct telemetry probes: Loki 127.0.0.1:3100 (/loki/api/v1/labels, /label/event_name/values, /query_range with structured-metadata filters on api_request, tool_decision, tool_result, user_prompt, api_error)
+Local files: ~/.hive/cache/activity.jsonl (8,681 events, 2026-07-01..07-30), ~/.hive/cache/worktrees.json (30 entries)
+Local files: 87 x .claude/settings*.json permission blocks across ~/.claude and ~/Projects/**
+Local files: 105 Claude transcripts ~/.claude*/projects/*/*.jsonl (compaction marker grep)
+Local files: ~/Projects/00-Personal/claude-logging/logs/claude_events.duckdb (all_events 208,243 rows, 2025-08-30..2026-07-30)
+https://medium.com/@mohamedmsatfi1/i-spent-0-20-reproducing-the-multi-agent-loop-that-cost-someone-47k-7f57c51f3c06
+https://medium.com/@sattyamjain96/the-agent-that-burned-4-200-in-63-hours-a-production-ai-postmortem-d38fd9586a85
+https://devtoolpicks.com/blog/ai-agents-runaway-claude-code-bills-overnight-2026
+https://dev.to/gabrielanhaia/a-review-of-100-public-ai-incident-postmortems-here-are-the-6-mistakes-that-keep-showing-up-16b0
+https://www.morphllm.com/context-rot
+https://blog.logrocket.com/context-rot-slowing-down-your-ai-agent-how-fix/
+https://zylos.ai/research/2026-04-21-agent-context-compaction-long-running-sessions/
+https://www.metacto.com/blogs/code-review-bottleneck-ai-development
+https://burakdede.com/blog/the-pull-request-is-dead-surviving-the-ai-code-avalanche/
+https://www.termdock.com/en/blog/git-worktree-conflicts-ai-agents
+https://zylos.ai/research/2026-02-22-git-worktree-parallel-ai-development/
+https://code.claude.com/docs/en/monitoring-usage
+https://www.elastic.co/security-labs/claude-code-cowork-monitoring-otel-elastic
