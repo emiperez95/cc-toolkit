@@ -35,9 +35,12 @@ lifecycle, permission posture, and how long agents wait on a human who isn't the
 ## Running it
 
 ```bash
-SCRIPTS="$(dirname "$0")/scripts"          # or the skill dir
-python3 "$SCRIPTS/run.py"                  # all checks -> JSON
-python3 "$SCRIPTS/run.py" --check hook-tax # one check
+SCRIPTS="$(dirname "$0")/scripts"              # or the skill dir
+python3 "$SCRIPTS/run.py"                      # everything -> JSON
+python3 "$SCRIPTS/run.py" --group fleet        # machine state (weekly)
+python3 "$SCRIPTS/run.py" --group latency      # task elapsed-time cost
+python3 "$SCRIPTS/run.py" --check hook-tax     # one check
+python3 "$SCRIPTS/run.py" --group latency --days 30 --limit 100
 python3 "$SCRIPTS/run.py" --list
 ```
 
@@ -65,6 +68,11 @@ artifact already written. Record a prediction for each via `ledger.py record`.
 
 ## The checks
 
+Two groups, different units of analysis and different cadences.
+
+**`fleet`** — state of the machine. What is configured, what is stuck, what has accumulated.
+Weekly. Reads Prometheus, Loki, DuckDB and config files.
+
 | id | status today | what it detects |
 |---|---|---|
 | `permission-surface` | ACTION | policy that can only say yes |
@@ -73,6 +81,30 @@ artifact already written. Record a prediction for each via `ledger.py record`.
 | `blocked-latency` | FINDING | how long work waits on a human, and why |
 | `supervision-capacity` | REFUSAL | exists to say "do not add agents" |
 | `root-census` | REPORT | what starts work (detector incomplete — never prescribes) |
+
+**`latency`** — cost of a task in **elapsed** time. Reads the transcript corpus, so it is
+opt-in rather than weekly: `run.py --group latency`.
+
+| id | status today | what it detects |
+|---|---|---|
+| `roundtrip-cost` | FINDING | round-trips per session, by project — and where to run `/doctor` |
+| `stop-reasons` | FINDING | why a turn ended; work completed per hand-back |
+| `repeated-steering` | ACTION | round-trips carrying no instruction |
+| `interruption-rate` | ACTION | work thrown away before it lands |
+
+### Why the latency group exists
+
+Measured on this corpus: **human wait is 98.1% of elapsed time, agent work 1.9%** — a ~52:1
+ratio. The agent is never the bottleneck. A task's duration is a function of how many times the
+agent hands control back, each costing a median ~16.5 min of wall-clock.
+
+So: eliminating one round-trip saves ~16 minutes; making the agent twice as fast saves about a
+second. Every latency check measures round-trips, and no prescription may target agent speed.
+
+**This is not repo quality.** An earlier draft checked for CI and test gates; that was wrong.
+Most of these projects are research, notes and personal tooling, not deployed applications, and
+"does this repo have CI" answers a software-engineering question nobody asked. The question is
+how long a task takes.
 
 Each returns `status`, `headline`, `detail`, `evidence`, `provenance`, `threshold`, `action`,
 `caveats`. Read `caveats` before rendering — several are load-bearing.

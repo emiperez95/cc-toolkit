@@ -25,22 +25,45 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from checks import (  # noqa: E402
     blocked_latency,
     hook_tax,
+    interruption_rate,
     permission_surface,
+    repeated_steering,
     root_census,
+    roundtrip_cost,
+    stop_reasons,
     supervision_capacity,
     worktree_drift,
 )
-from lib import activity, duck, loki  # noqa: E402
+from lib import activity, duck, loki, transcripts  # noqa: E402
 
-# Order matters: blocked_latency feeds supervision_capacity.
-CHECKS = [
-    permission_surface,
-    worktree_drift,
-    hook_tax,
-    blocked_latency,
-    supervision_capacity,
-    root_census,
-]
+# Two groups with different cadences and different units of analysis.
+#
+#   fleet    — state of the machine: what is configured, what is stuck, what has accumulated.
+#              Weekly. Reads Prometheus/Loki/DuckDB/config.
+#   latency  — cost of a task in ELAPSED time: how many times the agent hands control back.
+#              Reads transcripts, which is expensive, so it is opt-in rather than weekly.
+#
+# The split exists because the agent is never the bottleneck: measured at ~52:1, human wait to
+# agent work. Fleet checks tell you what is broken; latency checks tell you what is slow.
+GROUPS = {
+    "fleet": [
+        permission_surface,
+        worktree_drift,
+        hook_tax,
+        blocked_latency,
+        supervision_capacity,
+        root_census,
+    ],
+    "latency": [
+        roundtrip_cost,
+        stop_reasons,
+        repeated_steering,
+        interruption_rate,
+    ],
+}
+
+# Order matters within fleet: blocked_latency feeds supervision_capacity.
+CHECKS = GROUPS["fleet"] + GROUPS["latency"]
 
 # Prometheus and Loki both began 2026-07-28. No trend claim may be made from either until
 # there are two weeks of history to compare.
@@ -104,19 +127,31 @@ def data_health(events) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", help="run a single check by id")
+    ap.add_argument("--group", choices=sorted(GROUPS), help="run one group (default: all)")
+    ap.add_argument("--days", type=int, default=60, help="transcript window for latency checks")
+    ap.add_argument("--limit", type=int, default=250, help="max transcripts to read")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
 
-    ids = [m.run.__module__.split(".")[-1].replace("_", "-") for m in CHECKS]
+    selected = GROUPS[args.group] if args.group else CHECKS
     if args.list:
-        print("\n".join(ids))
+        for group, mods in GROUPS.items():
+            for m in mods:
+                print(f"{group:8} {m.__name__.split('.')[-1].replace('_', '-')}")
         return 0
 
     events = activity.read_events()
     ctx: dict = {"activity_events": events}
 
+    # Transcripts are only read when a latency check will actually use them — the corpus is
+    # ~1,800 files and reading it for a fleet-only run would be pure waste.
+    if any(m in GROUPS["latency"] for m in selected):
+        sessions, coverage = transcripts.read_sessions(days=args.days, limit=args.limit)
+        ctx["sessions"] = sessions
+        ctx["session_coverage"] = coverage
+
     results = []
-    for module in CHECKS:
+    for module in selected:
         name = module.__name__.split(".")[-1].replace("_", "-")
         if args.check and args.check != name:
             continue
