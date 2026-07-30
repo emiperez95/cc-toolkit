@@ -65,7 +65,13 @@ STEERING = {
 }
 
 
-def session_files(days: int | None = 60, limit: int | None = 250) -> tuple[list[str], int]:
+# Only projects touched inside this window are part of the current process. A repo untouched
+# for a month is history: any finding about it produces advice nobody will act on, and it
+# dilutes the cross-repo signal that tells you whether a problem is systemic.
+WINDOW_DAYS = 30
+
+
+def session_files(days: int | None = WINDOW_DAYS, limit: int | None = 250) -> tuple[list[str], int]:
     """Main-thread transcripts, newest first. Returns (files, total_available).
 
     Bounded by default because the corpus is ~1,800 files / 596 MB. The caller MUST report
@@ -182,7 +188,8 @@ def read_session(path: str) -> dict[str, Any]:
     }
 
 
-def read_sessions(days: int | None = 60, limit: int | None = 250) -> tuple[list[dict], dict]:
+def read_sessions(days: int | None = WINDOW_DAYS,
+                  limit: int | None = 250) -> tuple[list[dict], dict]:
     files, total = session_files(days, limit)
     sessions = []
     for path in files:

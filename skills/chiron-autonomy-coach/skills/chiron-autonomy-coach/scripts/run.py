@@ -110,8 +110,11 @@ def data_health(events) -> dict:
             "span": f"{first} .. {last}",
             "objects": integrity["objects"],
             "interleaved_lines": integrity["interleaved_lines"],
-            "note": ("physical lines hold concatenated JSON objects — hive's append is not "
-                     "atomic; parsed with raw_decode"),
+            # hive's append was non-atomic until 2026-07-30 (writeln! split the JSON and the
+            # newline into two syscalls, so concurrent hooks interleaved). Fixed upstream, but
+            # the historical lines remain, so the raw_decode reader stays.
+            "note": ("interleaved lines are pre-2026-07-30 damage from a non-atomic append, "
+                     "since fixed upstream; parsed with raw_decode regardless"),
         },
         "loki": {"hours": round(loki_hours, 1) if loki_hours else None},
         "duckdb": {
@@ -128,7 +131,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", help="run a single check by id")
     ap.add_argument("--group", choices=sorted(GROUPS), help="run one group (default: all)")
-    ap.add_argument("--days", type=int, default=60, help="transcript window for latency checks")
+    ap.add_argument("--days", type=int, default=transcripts.WINDOW_DAYS, help="transcript window for latency checks")
     ap.add_argument("--limit", type=int, default=250, help="max transcripts to read")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
