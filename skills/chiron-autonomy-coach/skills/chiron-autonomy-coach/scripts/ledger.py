@@ -108,6 +108,29 @@ def record(check: str, metric: str, target: float, by: str, baseline, applied: b
     return pred
 
 
+def apply(check: str, metric: str | None = None) -> list[dict]:
+    """Mark an open prediction's intervention as installed.
+
+    Without this the loop cannot close: `applied` was only settable at record time, and score()
+    short-circuits to NOT-APPLIED before it ever compares against the target — so a prediction
+    recorded before the fix landed stayed NOT-APPLIED forever, no matter what the metric did.
+    Flipping it is what arms APPLIED-AND-MISSED, the one state that can falsify a causal theory.
+    """
+    data = _load()
+    touched = []
+    for pred in data["predictions"]:
+        if pred["check"] != check or pred.get("outcome"):
+            continue
+        if metric and pred["metric"] != metric:
+            continue
+        pred["applied"] = True
+        pred["applied_on"] = dt.date.today().isoformat()
+        touched.append(pred)
+    if touched:
+        _save(data)
+    return touched
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -117,6 +140,8 @@ def main() -> int:
     r.add_argument("--check", required=True); r.add_argument("--metric", required=True)
     r.add_argument("--target", type=float, required=True); r.add_argument("--by", required=True)
     r.add_argument("--baseline"); r.add_argument("--applied", action="store_true")
+    a = sub.add_parser("apply", help="mark a prediction's intervention as installed")
+    a.add_argument("--check", required=True); a.add_argument("--metric")
     sub.add_parser("show")
 
     args = ap.parse_args()
@@ -126,6 +151,13 @@ def main() -> int:
     elif args.cmd == "record":
         print(json.dumps(record(args.check, args.metric, args.target, args.by,
                                 args.baseline, args.applied), indent=2))
+    elif args.cmd == "apply":
+        touched = apply(args.check, args.metric)
+        if not touched:
+            print(f"no open prediction for {args.check}"
+                  + (f" / {args.metric}" if args.metric else ""))
+            return 1
+        print(json.dumps(touched, indent=2))
     else:
         print(json.dumps(_load(), indent=2))
     return 0

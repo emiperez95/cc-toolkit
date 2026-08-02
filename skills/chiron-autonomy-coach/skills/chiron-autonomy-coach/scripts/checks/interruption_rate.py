@@ -18,6 +18,12 @@ from lib import transcripts
 RATE_THRESHOLD = 0.08  # interruptions per round-trip before it is worth acting on
 MIN_SESSIONS = 3       # do not rank a project on one noisy session
 
+# A session floor is not a sample floor. On 2026-08-02 the check reported "concentrated in
+# 01-clear-session at 18%" off 5 interruptions in 28 round-trips, while Eve-online — 38
+# interruptions over 813 round-trips — sat below threshold and went unmentioned. Ranking by
+# rate with no denominator puts the noisiest small project on top every run.
+MIN_ROUNDTRIPS = 50
+
 
 def run(ctx) -> dict:
     sessions = ctx["sessions"]
@@ -39,13 +45,14 @@ def run(ctx) -> dict:
         node["roundtrips"] += s["roundtrips"]
         node["rejected"] += s["denials"].get("user-rejected", 0)
 
-    ranked = []
+    ranked, undersampled = [], []
     for name, v in per_project.items():
         if v["sessions"] < MIN_SESSIONS or not v["roundtrips"]:
             continue
-        rate = v["interruptions"] / v["roundtrips"]
-        ranked.append({"project": name, "rate": round(rate, 3), **v})
+        row = {"project": name, "rate": round(v["interruptions"] / v["roundtrips"], 3), **v}
+        (ranked if v["roundtrips"] >= MIN_ROUNDTRIPS else undersampled).append(row)
     ranked.sort(key=lambda r: -r["rate"])
+    undersampled.sort(key=lambda r: -r["rate"])
 
     overall = total_int / total_rt if total_rt else 0
     hot = [r for r in ranked if r["rate"] >= RATE_THRESHOLD]
@@ -68,11 +75,12 @@ def run(ctx) -> dict:
             "roundtrips": total_rt,
             "overall_rate": round(overall, 3),
             "by_project": ranked[:10],
+            "undersampled": undersampled[:10],
             "coverage": coverage,
         },
         "provenance": f"transcripts · {coverage['files_read']} files · {coverage['window_days']}d",
         "threshold": f"interruptions per round-trip >= {RATE_THRESHOLD:.0%} in a project with "
-                     f">= {MIN_SESSIONS} sessions",
+                     f">= {MIN_SESSIONS} sessions and >= {MIN_ROUNDTRIPS} round-trips",
         "action": {
             "grammar": "WHEN a project's interruption rate is high, THEN fix the briefing, "
                        "not the agent.",
@@ -85,5 +93,8 @@ def run(ctx) -> dict:
             "an interruption can also mean you changed your mind, which is not a defect",
             f"{by_rule} tool calls were blocked by a permission RULE rather than by hand — those "
             "cost nothing and are the desired shape",
+            f"{len(undersampled)} project(s) cleared {MIN_SESSIONS} sessions but not "
+            f"{MIN_ROUNDTRIPS} round-trips; they are listed under `undersampled` and never "
+            "ranked, because a rate off a handful of round-trips is noise",
         ],
     }

@@ -17,7 +17,13 @@ import statistics
 from lib import loki
 
 MEDIAN_MS_THRESHOLD = 500
-TOTAL_SEC_PER_HOUR_THRESHOLD = 5.0
+
+# Cost PER EVENT, not per hour. The original gate was `total > 5.0 s/h`, which scales with
+# tool-call volume: on 2026-08-02 it fired at 10.28 s/h while the slowest hook sat at 45ms
+# median — nine minutes of hook time spread over 8,515 events, i.e. 29ms each. A busier fleet
+# trips that gate harder, so the check punished exactly the thing it exists to protect.
+# Mean ms/event is volume-independent, and 150ms is ~6% of the 2.4s median agent turn.
+MEAN_MS_PER_EVENT_THRESHOLD = 150
 WINDOW_HOURS = 24
 
 
@@ -58,8 +64,10 @@ def run(ctx) -> dict:
 
     total_s = sum(r["total_s"] for r in rows)
     per_hour = total_s / WINDOW_HOURS
+    measured = sum(r["n"] for r in rows)
+    mean_ms = (total_s * 1000 / measured) if measured else 0.0
     slow = [r for r in rows if r["median_ms"] > MEDIAN_MS_THRESHOLD]
-    fires = bool(slow) or per_hour > TOTAL_SEC_PER_HOUR_THRESHOLD
+    fires = bool(slow) or mean_ms > MEAN_MS_PER_EVENT_THRESHOLD
 
     return {
         "id": "hook-tax",
@@ -67,19 +75,25 @@ def run(ctx) -> dict:
         "headline": ("Hooks are taxing every agent turn" if fires
                      else "Hook overhead is negligible"),
         "detail": (
-            f"{total_s:.1f}s of hook wall-time over {WINDOW_HOURS}h ({per_hour:.2f} s/h). "
+            f"{mean_ms:.0f}ms of hook time per tool call ({total_s:.1f}s over {WINDOW_HOURS}h, "
+            f"{measured:,} events). "
             + (f"Slowest: {slow[0]['hook']} at {slow[0]['median_ms']}ms median."
                if slow else f"Worst is {rows[0]['hook']} at {rows[0]['median_ms']}ms median.")
         ),
         "evidence": {"per_hook": rows[:10], "total_s": total_s, "per_hour": round(per_hour, 2),
-                     "events": len(records)},
+                     "mean_ms_per_event": round(mean_ms, 1), "events": len(records)},
         "provenance": f"Loki hook_execution_complete · {WINDOW_HOURS}h",
-        "threshold": f"any hook median > {MEDIAN_MS_THRESHOLD}ms, or total > "
-                     f"{TOTAL_SEC_PER_HOUR_THRESHOLD} s/h",
+        "threshold": f"any hook median > {MEDIAN_MS_THRESHOLD}ms, or mean > "
+                     f"{MEAN_MS_PER_EVENT_THRESHOLD}ms per event",
         "action": {
-            "grammar": "WHEN a hook exceeds 500ms median, THEN make it async or remove it.",
+            "grammar": f"WHEN a hook exceeds {MEDIAN_MS_THRESHOLD}ms median, THEN make it async "
+                       "or remove it.",
             "slow_hooks": slow,
         } if fires else None,
-        "caveats": ["a hook that spawns a subprocess per event is the usual cause — "
-                    "two duckdb spawns cost 5s on SubagentStop before 2026-07-29"],
+        "caveats": [
+            "a hook that spawns a subprocess per event is the usual cause — "
+            "two duckdb spawns cost 5s on SubagentStop before 2026-07-29",
+            f"per_hour ({per_hour:.2f} s/h) is reported but NOT a gate: it rises with tool-call "
+            "volume, so a busier fleet trips it without any hook getting slower",
+        ],
     }

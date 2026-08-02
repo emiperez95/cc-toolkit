@@ -1,6 +1,6 @@
 ---
 name: chiron-autonomy-coach
-description: Reads local Claude Code and hive telemetry and prescribes the next action for running agents with less supervision. Six deterministic checks over Prometheus, Loki, the DuckDB event archive and hive's activity log — permission posture, worktree drift, hook latency, blocked-agent latency, supervision capacity, and what starts work. At most three findings per run, each with a written artifact and a scored prediction. Triggers on "/chiron", "chiron", "how is my agent fleet doing", "why are my agents blocked", "audit my permissions", "am I ready for more autonomy".
+description: Reads local Claude Code and hive telemetry and prescribes the next action for running agents with less supervision. Eleven deterministic checks over Prometheus, Loki, the DuckDB event archive, hive's activity log and the transcript corpus — permission posture, worktree drift, hook latency, blocked-agent latency, supervision capacity, what starts work, and the round-trip cost of a task. At most three findings per run, each with a scored prediction in a ledger the next run grades. Triggers on "/chiron", "chiron", "how is my agent fleet doing", "why are my agents blocked", "audit my permissions", "am I ready for more autonomy".
 allowed-tools:
   - Bash
   - Read
@@ -61,10 +61,22 @@ check, announce it) · `APPLIED-AND-MISSED` (the intervention happened, the numb
 **the causal theory is falsified**; retire it, and the next finding on that metric must name
 what was disproved).
 
-**2. Run the checks.** Six of them, below.
+**2. Run the checks.** Eleven of them, below.
 
-**3. Prescribe at most three things.** Each as `WHEN <situation> THEN <action>`, with the
-artifact already written. Record a prediction for each via `ledger.py record`.
+**3. Prescribe at most three things.** Each as `WHEN <situation> THEN <action>`. Record a
+prediction for each via `ledger.py record`. Write the artifact when the fix *is* a file (a
+settings patch, a prune script); when it is a behavioural change there is no artifact to write,
+and inventing one is worse than naming the change.
+
+**When the intervention actually lands, mark it:**
+
+```bash
+python3 "$SCRIPTS/ledger.py" apply --check worktree-drift
+```
+
+This is not optional bookkeeping. `score()` short-circuits to NOT-APPLIED before it ever
+compares against the target, so an unflipped prediction can never reach HIT **or**
+APPLIED-AND-MISSED — the ledger silently stops being able to falsify anything.
 
 ## The checks
 
@@ -77,7 +89,7 @@ Weekly. Reads Prometheus, Loki, DuckDB and config files.
 |---|---|---|
 | `permission-surface` | ACTION | policy that can only say yes |
 | `worktree-drift` | ACTION | registry behind git; prunable worktrees |
-| `hook-tax` | ACTION/PASS | hook latency as a tax on autonomous runtime |
+| `hook-tax` | PASS | hook latency as a tax on autonomous runtime |
 | `blocked-latency` | FINDING | how long work waits on a human, and why |
 | `supervision-capacity` | REFUSAL | exists to say "do not add agents" |
 | `root-census` | REPORT | what starts work (detector incomplete — never prescribes) |
@@ -109,6 +121,24 @@ how long a task takes.
 
 Each returns `status`, `headline`, `detail`, `evidence`, `provenance`, `threshold`, `action`,
 `caveats`. Read `caveats` before rendering — several are load-bearing.
+
+## Threshold calibration (run 1, 2026-08-02)
+
+The first scored run existed to test the checks as much as the fleet, and two of six ACTIONs
+were false alarms. Both thresholds were wrong in the same way — they measured a quantity that
+grows with fleet activity — so both are recorded here against reintroduction.
+
+| Check | Was | Now | Why |
+|---|---|---|---|
+| `hook-tax` | `total > 5.0 s/h` | `mean > 150 ms/event` | fired at 10.28 s/h with the slowest hook at **45ms** median against a 500ms gate: 8,515 events × 29ms. Seconds-per-hour rises with tool-call volume, so the check punished the fleet for doing more work — and then printed "WHEN a hook exceeds 500ms median", a condition that was not met. Now PASS at 29ms/event. |
+| `interruption-rate` | `≥3 sessions` | `+ ≥50 round-trips` | reported "concentrated in 01-clear-session at 18%" off **5 interruptions in 28 round-trips**, while Eve-online's 38 interruptions over 813 went unmentioned. A session floor is not a sample floor. Now points at `main` (8.6%, n=139); under-sampled projects are listed but never ranked. |
+
+`hook-tax` is quiet because the gate moved, **not** because hook latency improved. Do not read
+the PASS as an improvement, and do not record a HIT against it.
+
+The general lesson, which applies to every threshold added later: a gate on an *extensive*
+quantity (a total, a sum, a count over a window) fires as a function of how busy the fleet is.
+Gate on *intensive* quantities — per event, per round-trip, per session.
 
 ## Renderer rules — enforce these mechanically, not by taste
 
