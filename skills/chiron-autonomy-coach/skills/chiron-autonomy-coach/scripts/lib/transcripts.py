@@ -174,6 +174,7 @@ def read_session(path: str) -> dict[str, Any]:
     return {
         "path": path,
         "project": project,
+        "profile": profile_of(path),
         "typed": typed,
         "roundtrips": len(typed),
         "interruptions": interruptions,
@@ -209,6 +210,24 @@ def read_sessions(days: int | None = WINDOW_DAYS,
                  if limit and total > limit else "full corpus in window"),
     }
     return sessions, coverage
+
+
+def profile_of(path: str) -> str:
+    """Which Claude auth profile owns this transcript, from its root directory.
+
+    `~/.claude/projects/...`      -> "default"
+    `~/.claude-work/projects/...` -> "work"
+
+    The profile is a property of WHERE the transcript was written, which is decided by
+    CLAUDE_CONFIG_DIR at launch. That makes it the ground truth for what identity a session
+    actually ran as — independent of what the project was configured to use.
+    """
+    home = os.path.expanduser("~")
+    rel = path[len(home):].lstrip("/") if path.startswith(home) else path
+    root = rel.split("/", 1)[0]          # ".claude" or ".claude-work"
+    if root == ".claude":
+        return "default"
+    return root.removeprefix(".claude-") or "default"
 
 
 def project_label(cwd: str | None) -> str:

@@ -23,6 +23,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from checks import (  # noqa: E402
+    auth_profile_drift,
     blocked_latency,
     hook_tax,
     interruption_rate,
@@ -56,6 +57,7 @@ GROUPS = {
     ],
     "latency": [
         roundtrip_cost,
+        auth_profile_drift,
         stop_reasons,
         repeated_steering,
         interruption_rate,

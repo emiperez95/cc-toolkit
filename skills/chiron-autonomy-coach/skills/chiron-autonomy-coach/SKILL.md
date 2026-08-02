@@ -88,6 +88,7 @@ opt-in rather than weekly: `run.py --group latency`.
 | id | status today | what it detects |
 |---|---|---|
 | `roundtrip-cost` | FINDING | round-trips per session, by project — and where to run `/doctor` |
+| `auth-profile-drift` | ACTION | sessions that ran under the wrong Claude identity |
 | `stop-reasons` | FINDING | why a turn ended; work completed per hand-back |
 | `repeated-steering` | ACTION | round-trips carrying no instruction |
 | `interruption-rate` | ACTION | work thrown away before it lands |
