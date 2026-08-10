@@ -1,0 +1,11 @@
+{
+  "name": "informe-tutor",
+  "version": "0.1.0",
+  "description": "Writing tutor for the final report of the Computer Engineering Proyecto de Grado at InCo (FIng, UdelaR). Diagnoses drafts, plans chapters, budgets pages against a corpus of 12 verified InCo theses, critiques prose and emits per-paragraph scaffolds — but never writes report prose, by contract. Ships the official InCo guide (G1-G13), a measured page budget, 29 tutoring techniques, 8 session protocols, 24 mechanical diagnostics, 18 authorship red lines and a deterministic thesis PDF profiler.",
+  "author": {
+    "name": "Emiliano Perez"
+  },
+  "repository": "https://github.com/emiperez95/cc-toolkit",
+  "license": "MIT",
+  "keywords": ["thesis", "writing", "tutoring", "academic", "inco", "udelar", "fing", "spanish", "latex", "authorship"]
+}

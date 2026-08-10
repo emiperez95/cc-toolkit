@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+
+# Written by scripts/fetch-corpus.py — 12 third-party theses, ~76 MB.
+# The skill ships the measurements, not the works. Never commit these.
+corpus-pdfs/
