@@ -1,0 +1,28 @@
+{
+  "name": "paper-hunt",
+  "version": "0.1.0",
+  "description": "A research assistant for academic literature in computer science and AI/ML. Finds papers across OpenAlex, arXiv, Crossref, DBLP, ACL Anthology and OpenReview; proves a paper exists before it reaches your bibliography; fetches abstracts even for paywalled work; and indexes the papers you already have so it can answer 'do we already have this?' and 'what do my papers say about X?' using local embeddings — no API key, no external service. Every endpoint, rate limit and failure mode in its documentation was measured against the live APIs.",
+  "author": {
+    "name": "Emiliano Perez"
+  },
+  "repository": "https://github.com/emiperez95/cc-toolkit",
+  "license": "MIT",
+  "keywords": [
+    "research",
+    "literature-review",
+    "papers",
+    "academic",
+    "citations",
+    "bibtex",
+    "hallucination-check",
+    "openalex",
+    "arxiv",
+    "crossref",
+    "dblp",
+    "semantic-search",
+    "embeddings",
+    "ollama",
+    "offline",
+    "open-access"
+  ]
+}

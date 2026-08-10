@@ -70,6 +70,16 @@
       "name": "pr-status",
       "source": "./commands/pr-status",
       "description": "Command: Get all open PRs with CI state, reviews, comments, and freshness"
+    },
+    {
+      "name": "paper-hunt",
+      "source": "./skills/paper-hunt",
+      "description": "Skill: Finds academic papers, proves they exist before they reach your bibliography, and searches the library you already have with local embeddings \u2014 no API keys, no external service"
+    },
+    {
+      "name": "informe-tutor",
+      "source": "./skills/informe-tutor",
+      "description": "Skill: Writing tutor for an InCo (FIng, UdelaR) engineering thesis \u2014 diagnoses drafts, budgets pages against 12 measured theses, critiques and scaffolds, but never writes report prose"
     }
   ]
 }
