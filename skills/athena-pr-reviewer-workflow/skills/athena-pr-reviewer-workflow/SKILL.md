@@ -294,6 +294,7 @@ I recommend {verdict}. How should I record this on PR #{prNumber} by @{PR_AUTHOR
 Options:
 - **Post a review with inline comments** (event = {verdict}) — *(Recommended)* one PR review: each finding as an inline comment on its `file:line`, plus a summary body carrying the verdict + any findings that don't map to a diff line.
 - **Post one summary comment** — a single general PR comment with all findings + verdict, no approval state.
+- **Draft a comment on my behalf** — a written-up comment carrying only the findings worth the author's time, shown here for approval before anything is posted (Step 3d).
 - **Don't post** — verdict + opinion stay in this chat.
 
 (The user can pick "Other" to flip the verdict — e.g. "post it but as Approve".)
@@ -327,6 +328,40 @@ If it fails with **422** (a comment line isn't in the diff), move the offending 
 ```bash
 gh pr comment ${PR_NUM} --repo ${OWNER}/${REPO} --body-file ${workDir}/pr-comment.md
 ```
+
+**Step 3d — Draft a comment on the user's behalf.** Optional, and also offered later if the user asks for it after the report ("leave a comment for the author"). Unlike 3a/3b, this is written for the author to read, not a dump of the findings list.
+
+1. **Re-check the PR head.** If `headRefOid` moved since the workflow ran (a rebase or new commits), confirm each finding still applies on the new head and update line numbers before drafting.
+2. **Pick the findings.** Only what is worth the author's time: blocking issues and real gaps. Leave nits (typing cleanups, duplicated strings, missing doc comments) out of the comment and list them for the user in chat instead.
+3. **Write it** to `${workDir}/pr-comment.md` in this shape:
+
+   ```markdown
+   > This review was written by Claude on {USER_FIRST_NAME}'s behalf.
+
+   ### {Consequence as the title, e.g. "Upgrading from 0.5.1 doubles every hook"}
+
+   {Prose: what happens, the concrete trigger with `file:line`, and why it matters.}
+
+   Suggestion: {the fix, and the test that would cover it. If there's a lighter fallback the author may prefer, name it.}
+
+   ### {Next finding}
+   ...
+
+   {Optional: "Smaller things, take them or leave them: {nit}, {nit}."}
+
+   {One closing line on what looks good.}
+   ```
+
+   - The disclosure is that one blockquote sentence and nothing more. `{USER_FIRST_NAME}` comes from `git config user.name`.
+   - One `###` section per finding. Plain prose, no severity labels or confidence scores.
+   - Nits are optional and share one sentence, at most about three items. Each must be clear enough to act on without a "why". A nit whose explanation needs more than that sentence is either not worth mentioning or not a nit: give it its own section or drop it. List the nits you left out in chat so the user can add or cut them before approving.
+4. **Show the draft in chat and wait.** Post only on explicit approval, as a single plain comment with no approve/request-changes state:
+
+   ```bash
+   gh pr comment ${PR_NUM} --repo ${OWNER}/${REPO} --body-file ${workDir}/pr-comment.md
+   ```
+
+   Report the comment URL.
 
 **Step 3c — Don't post.** Stop; the verdict stands in the conversation.
 
