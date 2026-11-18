@@ -32,7 +32,7 @@ Or install individual plugins:
 
 | Name | Description |
 |------|-------------|
-| **gemini** | Leverage Gemini's massive context window for large codebase analysis |
+| **gemini** | Large codebase analysis with Gemini via the Antigravity CLI (`agy`) |
 | **codex** | OpenAI Codex CLI with local and cloud execution modes |
 | **memory-compact** | Compact and reorganize Claude Code auto-memory files |
 

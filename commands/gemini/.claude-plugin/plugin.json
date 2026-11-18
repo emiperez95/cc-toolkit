@@ -1,7 +1,7 @@
 {
   "name": "gemini-command",
-  "version": "1.0.1",
-  "description": "Gemini CLI integration - leverages Gemini's large context window for codebase analysis",
+  "version": "1.1.0",
+  "description": "Gemini via Google's Antigravity CLI (agy) - large codebase analysis with a Gemini model",
   "author": {
     "name": "Emiliano Perez"
   },

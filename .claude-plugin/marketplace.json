@@ -39,7 +39,7 @@
     {
       "name": "gemini",
       "source": "./commands/gemini",
-      "description": "Command: Leverage Gemini's massive context window for large codebase analysis"
+      "description": "Command: Large codebase analysis with Gemini via the Antigravity CLI (agy)"
     },
     {
       "name": "athena-pr-reviewer-workflow",

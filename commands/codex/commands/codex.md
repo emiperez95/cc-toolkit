@@ -14,9 +14,9 @@ Use the Codex CLI to leverage GPT-5-Codex for coding tasks. Supports local execu
 codex exec "Your prompt here"
 ```
 
-**With full auto mode (skip approvals):**
+**Allowing file edits (default sandbox is read-only):**
 ```bash
-codex exec --full-auto "Fix all TypeScript errors in src/"
+codex exec --sandbox workspace-write "Fix all TypeScript errors in src/"
 ```
 
 ## Common Use Cases
@@ -42,7 +42,7 @@ codex exec "Refactor the caching layer to use Redis instead of in-memory"
 ### Bug Fixing
 
 ```bash
-codex exec --full-auto "Fix all TypeScript errors in src/"
+codex exec --sandbox workspace-write "Fix all TypeScript errors in src/"
 ```
 
 ## Image/Design Input
@@ -103,7 +103,7 @@ codex exec --json "Analyze dependencies"
 ## Important Notes
 
 - Codex runs inside your Git repository by default
-- Use `--full-auto` to skip approval prompts (use carefully)
+- `codex exec` is read-only by default; add `--sandbox workspace-write` to let it edit files in the workspace
 - Cloud mode runs in isolated sandboxes - safe for risky experiments
 - Image paste works in interactive mode, not in `exec`
 - Results from cloud tasks persist for later review
@@ -111,5 +111,5 @@ codex exec --json "Analyze dependencies"
 ## Requirements
 
 - Codex CLI installed: `npm install -g @openai/codex`
-- Authentication: `codex auth` or set `CODEX_API_KEY`
+- Authentication: `codex login` or set `CODEX_API_KEY`
 - Verify installation: `codex --version`

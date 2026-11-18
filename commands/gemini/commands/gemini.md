@@ -1,120 +1,108 @@
 ---
 name: gemini
-description: Gemini CLI for Large Codebase Analysis
+description: Gemini (via Antigravity CLI) for Large Codebase Analysis
 ---
 
-# Gemini CLI for Large Codebase Analysis
+# Gemini for Large Codebase Analysis
 
-Use the Gemini CLI to analyze large codebases or multiple files that might exceed Claude's context limits. Leverage Google Gemini's massive context window for comprehensive codebase analysis.
+Use Google's Antigravity CLI (`agy`) to hand a large-codebase question to a Gemini model. It replaces the retired Gemini CLI, which Google no longer supports for personal accounts.
 
-## File and Directory Inclusion Syntax
+`agy` runs an agent that reads the workspace with its own tools, so it can cover whole directories without loading them into Claude's context.
 
-Use the `@` syntax to include files and directories in Gemini prompts. Paths are relative to the current working directory:
+## Command Shape
 
-### Examples
+```bash
+agy --mode plan --model gemini-4-argon-medium -p "<prompt>" </dev/null
+```
+
+- **Flags go before `-p`.** `-p` takes the next argument as its prompt, so `agy -p --mode plan "..."` fails.
+- **`--mode plan`** keeps the run read-only. Always use it for analysis.
+- **`</dev/null`** stops the CLI from waiting on stdin when run from the Bash tool.
+- **`--model`** is optional. Run `agy models` to see what is available; pick a higher tier (for example `gemini-4-argon-high`) for harder questions.
+
+## Pointing It at Files
+
+Reference files and directories with `@`, relative to the current working directory:
 
 **Single file:**
 ```bash
-gemini -p "@src/main.py Explain this file's purpose and structure"
+agy --mode plan -p "@src/main.py Explain this file's purpose and structure" </dev/null
 ```
 
 **Multiple files:**
 ```bash
-gemini -p "@package.json @src/index.js Analyze the dependencies used in the code"
+agy --mode plan -p "@package.json @src/index.js Analyze the dependencies used in the code" </dev/null
 ```
 
-**Entire directory:**
+**Directories:**
 ```bash
-gemini -p "@src/ Summarize the architecture of this codebase"
+agy --mode plan -p "@src/ @tests/ Analyze test coverage for the source code" </dev/null
 ```
 
-**Multiple directories:**
+**Whole project:**
 ```bash
-gemini -p "@src/ @tests/ Analyze test coverage for the source code"
+agy --mode plan -p "Give me an overview of this entire project" </dev/null
 ```
 
-**Current directory:**
+**A directory outside the current one:**
 ```bash
-gemini -p "@./ Give me an overview of this entire project"
-```
-
-**All files flag:**
-```bash
-gemini --all_files -p "Analyze the project structure and dependencies"
+agy --mode plan --add-dir ../shared-lib -p "How does this project use shared-lib?" </dev/null
 ```
 
 ## Common Use Cases
 
 **Feature verification:**
 ```bash
-gemini -p "@src/ @lib/ Has dark mode been implemented? Show relevant files and functions"
-```
-
-**Authentication check:**
-```bash
-gemini -p "@src/ @middleware/ Is JWT authentication implemented? List auth-related endpoints"
+agy --mode plan -p "@src/ @lib/ Has dark mode been implemented? Show relevant files and functions" </dev/null
 ```
 
 **Pattern detection:**
 ```bash
-gemini -p "@src/ Are there React hooks handling WebSocket connections? List with file paths"
+agy --mode plan -p "@src/ Are there React hooks handling WebSocket connections? List with file paths" </dev/null
 ```
 
 **Error handling audit:**
 ```bash
-gemini -p "@src/ @api/ Is proper error handling implemented for all API endpoints?"
+agy --mode plan -p "@src/ @api/ Is proper error handling implemented for all API endpoints?" </dev/null
 ```
 
 **Security review:**
 ```bash
-gemini -p "@src/ @api/ Are SQL injection protections implemented? Show input sanitization"
-```
-
-**Test coverage:**
-```bash
-gemini -p "@src/payment/ @tests/ Is the payment module fully tested? List test cases"
+agy --mode plan -p "@src/ @api/ Are SQL injection protections implemented? Show input sanitization" </dev/null
 ```
 
 **Architecture analysis:**
 ```bash
-gemini -p "@src/ @lib/ Explain the overall architecture and key design patterns"
-```
-
-**Dependency mapping:**
-```bash
-gemini -p "@src/ Map out all module dependencies and their relationships"
+agy --mode plan -p "@src/ @lib/ Explain the overall architecture and key design patterns" </dev/null
 ```
 
 ## When to Use This Skill
 
 Invoke this skill when:
 - Analyzing entire codebases or large directories
-- Comparing multiple large files
 - Understanding project-wide patterns or architecture
 - Current context window is insufficient for the task
-- Working with files totaling more than 100KB
 - Verifying if features, patterns, or security measures are implemented
-- Checking for coding patterns across the entire codebase
+- A second opinion from a non-Claude model is wanted
 - User explicitly requests using Gemini for analysis
 
 ## Execution Instructions
 
-1. Construct the appropriate `gemini -p` command with `@` syntax for files/directories
-2. Use the Bash tool to execute the command
-3. Capture and return Gemini's analysis
+1. Construct the `agy --mode plan -p` command with `@` references for the files/directories in scope
+2. Run it with the Bash tool; allow a generous timeout (a small question takes ~30s, a whole-codebase one several minutes)
+3. Capture and return the analysis
 4. Summarize key findings if output is very long
-5. Provide actionable insights based on Gemini's response
+5. Provide actionable insights based on the response
 
 ## Important Notes
 
-- Paths in `@` syntax are relative to current working directory
-- This is read-only analysis - no `--yolo` flag needed
-- Gemini's context window can handle entire codebases
+- Paths in `@` references are relative to the current working directory
+- This is read-only analysis: keep `--mode plan`, never pass `--dangerously-skip-permissions`
 - Be specific in prompts for accurate results
-- File contents are included directly in Gemini's context
+- For machine-readable output add `--output-format json`
 
 ## Requirements
 
-- Gemini CLI must be installed: `npm install -g @google/gemini-cli`
-- Authenticate with Google account (runs automatically on first use)
-- Verify installation: `gemini --version`
+- Antigravity CLI installed: `brew install --cask antigravity-cli` (binary is `agy`)
+- Logged in: run `agy` once in an interactive terminal and complete the Google sign-in
+- Verify: `agy --version` and `agy models`
