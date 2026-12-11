@@ -44,7 +44,7 @@
     {
       "name": "athena-pr-reviewer-workflow",
       "source": "./skills/athena-pr-reviewer-workflow",
-      "description": "Skill: PR reviewer \u2014 7 Opus specialists + Codex and Gemini external reviewers + Sonnet batched verifiers + Sonnet synthesis run inside a background Workflow, keeping reviewer agents out of main-thread context and returning a themed, verified findings report"
+      "description": "Skill: PR reviewer \u2014 7 Claude specialists + Codex and Gemini external reviewers + batched verifiers + synthesis run inside a background Workflow, keeping reviewer agents out of main-thread context and returning a themed, verified findings report"
     },
     {
       "name": "harvest-timesheet",

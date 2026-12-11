@@ -12,7 +12,7 @@
 #
 # Env:
 #   ATHENA_EXTERNAL_TIMEOUT  seconds per reviewer (default 540)
-#   ATHENA_GEMINI_MODEL      agy model id (default gemini-4-argon-high)
+#   ATHENA_GEMINI_MODEL      agy model id (default gemini-4-neon-high)
 #   ATHENA_CODEX_MODEL       codex model id (default: codex's configured model)
 
 set -uo pipefail
@@ -95,7 +95,7 @@ case "$KEY" in
     for ATTEMPT in 1 2; do
       LEFT=$(( TIMEOUT - (SECONDS - STARTED) ))
       [[ $LEFT -lt 60 ]] && break
-      with_timeout "$LEFT" agy --mode plan --model "${ATHENA_GEMINI_MODEL:-gemini-4-argon-high}" \
+      with_timeout "$LEFT" agy --mode plan --model "${ATHENA_GEMINI_MODEL:-gemini-4-neon-high}" \
         --add-dir "$SKILL_DIR" \
         --json-schema "$SCHEMA" --output-format json -p "$PROMPT" </dev/null >"$RAW" 2>"$LOG"
       RC=$?

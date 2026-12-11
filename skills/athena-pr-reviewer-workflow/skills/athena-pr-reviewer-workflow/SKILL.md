@@ -1,6 +1,6 @@
 ---
 name: athena-pr-reviewer-workflow
-description: PROACTIVELY USED when reviewing a PR, branch, or Jira story. Runs a multi-reviewer code review in a background workflow (7 parallel Opus specialists + Codex and Gemini external reviewers → Sonnet batched verifiers → Sonnet synthesis), keeping reviewer agents out of main-thread context and returning a synthesized themed report. Then adapts to PR ownership — a fix/explain walkthrough for your own PR, or a pass/request-changes verdict plus an offer to post the findings as PR comments for someone else's. Triggers on "review PR X", "review this branch", "review CSD-123", "workflow review", "background review", or "/athena-workflow".
+description: PROACTIVELY USED when reviewing a PR, branch, or Jira story. Runs a multi-reviewer code review in a background workflow (7 parallel Claude specialists + Codex and Gemini external reviewers → batched verifiers → synthesis), keeping reviewer agents out of main-thread context and returning a synthesized themed report. Then adapts to PR ownership — a fix/explain walkthrough for your own PR, or a pass/request-changes verdict plus an offer to post the findings as PR comments for someone else's. Triggers on "review PR X", "review this branch", "review CSD-123", "workflow review", "background review", or "/athena-workflow".
 allowed-tools:
   - Bash
   - Read
@@ -13,7 +13,7 @@ allowed-tools:
 
 # Athena PR Reviewer — Workflow Edition
 
-Background-mode PR review — the default athena reviewer. The heavy lifting (7 parallel Opus specialists + 2 external reviewers, Codex and Gemini + one batched Sonnet verifier per reviewer + 1 Sonnet synthesis pass) runs inside a Workflow, so main-thread context only sees the curated final report. Prompts and scripts are bundled in this skill (`~/.claude/skills/athena-pr-reviewer-workflow/{prompts,scripts}`) — no other skill is required.
+Background-mode PR review — the default athena reviewer. The heavy lifting (7 parallel Claude specialists + 2 external reviewers, Codex and Gemini + one batched verifier per reviewer + 1 synthesis pass) runs inside a Workflow, so main-thread context only sees the curated final report. Prompts and scripts are bundled in this skill (`~/.claude/skills/athena-pr-reviewer-workflow/{prompts,scripts}`) — no other skill is required.
 
 ## When to invoke
 

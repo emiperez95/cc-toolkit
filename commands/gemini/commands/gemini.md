@@ -12,13 +12,13 @@ Use Google's Antigravity CLI (`agy`) to hand a large-codebase question to a Gemi
 ## Command Shape
 
 ```bash
-agy --mode plan --model gemini-4-argon-medium -p "<prompt>" </dev/null
+agy --mode plan --model gemini-4-neon-medium -p "<prompt>" </dev/null
 ```
 
 - **Flags go before `-p`.** `-p` takes the next argument as its prompt, so `agy -p --mode plan "..."` fails.
 - **`--mode plan`** keeps the run read-only. Always use it for analysis.
 - **`</dev/null`** stops the CLI from waiting on stdin when run from the Bash tool.
-- **`--model`** is optional. Run `agy models` to see what is available; pick a higher tier (for example `gemini-4-argon-high`) for harder questions.
+- **`--model`** is optional. Run `agy models` to see what is available; pick a higher tier (for example `gemini-4-neon-high`) for harder questions.
 
 ## Pointing It at Files
 

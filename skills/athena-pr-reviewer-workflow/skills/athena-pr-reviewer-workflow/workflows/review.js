@@ -1,6 +1,6 @@
 export const meta = {
   name: 'athena-pr-reviewer-workflow',
-  description: 'PR review pipeline with full artifact persistence: gather → 7 Opus specialists + 2 external reviewers (Codex, Gemini) → Sonnet batched verifiers → Sonnet synthesis. Each stage writes its output to /tmp/athena-review-${PR}/ for forensics. Prompts + scripts are bundled in this skill at ~/.claude/skills/athena-pr-reviewer-workflow/.',
+  description: 'PR review pipeline with full artifact persistence: gather → 7 Claude specialists + 2 external reviewers (Codex, Gemini) → batched verifiers → synthesis. Each stage writes its output to /tmp/athena-review-${PR}/ for forensics. Prompts + scripts are bundled in this skill at ~/.claude/skills/athena-pr-reviewer-workflow/.',
   whenToUse: 'Invoke when reviewing a PR via workflow-mode athena. args: { prNumber: number (required), repoPath: string (required, absolute path to PR repo checkout), jiraTicket?: string, reviewers?: string[] }. Defaults to all 9 reviewers: the 7 Claude specialists plus the external "codex" and "gemini" reviewers, which are skipped (not failed) when their CLI is unavailable.',
   phases: [
     { title: 'Gather' },
@@ -41,7 +41,7 @@ const ALL_SPECIALISTS = [
   { key: 'code-reviewer',        promptFile: 'code-reviewer.md' },
   { key: 'simplifier',           promptFile: 'simplifier.md' },
   { key: 'requirements-checker', promptFile: 'requirements-checker.md' },
-  // External (non-Claude) reviewers: a thin Sonnet agent shells out to the CLI
+  // External (non-Claude) reviewers: a thin Haiku agent shells out to the CLI
   // via scripts/run-external-review.sh, which always leaves a review file behind
   // (a "skipped" one if the CLI is missing, logged out or times out).
   { key: 'codex',  external: true },
@@ -181,7 +181,7 @@ Step 3: Return JSON matching the schema:
 If the script fails or either file is missing, set ok=false and put the error in notes.
 
 CRITICAL: Do NOT inline the file contents in your response. Just confirm sizes + that subdirs exist.`,
-  { label: 'gather-context', schema: GATHER_SCHEMA, model: 'sonnet', effort: 'low' }
+  { label: 'gather-context', schema: GATHER_SCHEMA, model: 'haiku', effort: 'low' }
 )
 
 if (!gather || !gather.ok) {
@@ -333,15 +333,15 @@ const perReviewer = await pipeline(
         label: `review:${spec.key}`,
         phase: 'Review',
         schema: REVIEW_SCHEMA,
-        model: 'sonnet',
+        model: 'haiku',
         effort: 'low',
       })
     : agent(reviewerPrompt(spec), {
         label: `review:${spec.key}`,
         phase: 'Review',
         schema: REVIEW_SCHEMA,
-        model: 'opus',
-        effort: 'high',
+        model: 'fable',
+        effort: 'low',
       }),
   async (review, spec) => {
     if (!review) skipReasons[spec.key] = 'reviewer agent returned nothing'
@@ -351,8 +351,8 @@ const perReviewer = await pipeline(
       label: `verify-batch:${spec.key}`,
       phase: 'Verify',
       schema: BATCH_VERDICT_SCHEMA,
-      model: 'sonnet',
-      effort: 'medium',
+      model: 'fable',
+      effort: 'low',
     })
     if (!batch || !Array.isArray(batch.verdicts)) {
       // Verifier failed — default all to VERIFIED so we don't silently drop findings.
@@ -396,7 +396,7 @@ const rejected = all.filter(f => f.verdict?.verdict === 'REJECTED')
 const SEV_RANK = { Low: 0, Medium: 1, High: 2, Critical: 3 }
 const SEV_FROM_RANK = ['Low', 'Medium', 'High', 'Critical']
 
-// Synthesis pass: one Sonnet call to group verified findings across reviewers and
+// Synthesis pass: one Fable call to group verified findings across reviewers and
 // assign emergent themes. Replaces the string-prefix dedup (which never matched).
 let synthesisResult = null
 if (verified.length > 0) {
@@ -404,8 +404,8 @@ if (verified.length > 0) {
     label: 'synthesize',
     phase: 'Synthesize',
     schema: SYNTHESIS_SCHEMA,
-    model: 'sonnet',
-    effort: 'medium',
+    model: 'fable',
+    effort: 'low',
   })
 }
 
