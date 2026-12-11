@@ -1,6 +1,6 @@
 ---
 name: athena-pr-reviewer-workflow
-description: PROACTIVELY USED when reviewing a PR, branch, or Jira story. Runs a multi-reviewer code review in a background workflow (7 parallel Opus specialists → Sonnet batched verifiers → Sonnet synthesis), keeping reviewer agents out of main-thread context and returning a synthesized themed report. Then adapts to PR ownership — a fix/explain walkthrough for your own PR, or a pass/request-changes verdict plus an offer to post the findings as PR comments for someone else's. Triggers on "review PR X", "review this branch", "review CSD-123", "workflow review", "background review", or "/athena-workflow".
+description: PROACTIVELY USED when reviewing a PR, branch, or Jira story. Runs a multi-reviewer code review in a background workflow (7 parallel Opus specialists + Codex and Gemini external reviewers → Sonnet batched verifiers → Sonnet synthesis), keeping reviewer agents out of main-thread context and returning a synthesized themed report. Then adapts to PR ownership — a fix/explain walkthrough for your own PR, or a pass/request-changes verdict plus an offer to post the findings as PR comments for someone else's. Triggers on "review PR X", "review this branch", "review CSD-123", "workflow review", "background review", or "/athena-workflow".
 allowed-tools:
   - Bash
   - Read
@@ -13,7 +13,7 @@ allowed-tools:
 
 # Athena PR Reviewer — Workflow Edition
 
-Background-mode PR review — the default athena reviewer. The heavy lifting (7 parallel Opus specialists + 7 batched Sonnet verifiers + 1 Sonnet synthesis pass) runs inside a Workflow, so main-thread context only sees the curated final report. Prompts and scripts are bundled in this skill (`~/.claude/skills/athena-pr-reviewer-workflow/{prompts,scripts}`) — no other skill is required.
+Background-mode PR review — the default athena reviewer. The heavy lifting (7 parallel Opus specialists + 2 external reviewers, Codex and Gemini + one batched Sonnet verifier per reviewer + 1 Sonnet synthesis pass) runs inside a Workflow, so main-thread context only sees the curated final report. Prompts and scripts are bundled in this skill (`~/.claude/skills/athena-pr-reviewer-workflow/{prompts,scripts}`) — no other skill is required.
 
 ## When to invoke
 
@@ -123,6 +123,7 @@ If `status` is `completed`, parse `result` as JSON. Expected shape:
   "workDir": "/tmp/athena-review-2923",
   "reviewersRun": ["comment-analyzer", ...],
   "reviewersWithNoFindings": [],
+  "reviewersSkipped": [{"key": "gemini", "reason": "Antigravity CLI (agy) not installed"}],
   "totals": {
     "rawFindings": 64,
     "verified": 59,
@@ -163,6 +164,8 @@ Group findings by `theme`. Within each theme, sort by severity then confidence (
 # PR Review (workflow): #{prNumber}{jiraTicket ? ` — ${jiraTicket}` : ''}
 
 **Pipeline:** {reviewersRun.length} reviewers → {totals.rawFindings} raw → {totals.verified} verified ({totals.partial} partial, {totals.rejected} rejected by verifier) → {totals.groupsAfterSynthesis} groups → **{totals.finalAfterConfidenceFilter} final** ({totals.multiReviewerGroups} multi-reviewer)
+
+{reviewersSkipped.length ? `**Skipped reviewers:** ${reviewersSkipped.map(r => `${r.key} (${r.reason})`).join('; ')}` : ''}
 
 ## Findings
 
@@ -397,4 +400,6 @@ gh pr comment ${PR_NUM} --repo ${OWNER}/${REPO} --body-file ${workDir}/pr-commen
 
 - The workflow's `args.prNumber` is required; `args.repoPath` is required. `args.jiraTicket` is optional but recommended.
 - Resume support: if a workflow needs to be re-run after a script edit, invoke with `{scriptPath, resumeFromRunId: "<id>"}`. Completed agents return cached results instantly.
-- The workflow does NOT use external LLMs (Gemini/Codex) in v1. Only the 7 Claude specialists.
+- External reviewers: `codex` (Codex CLI, `codex exec` in a read-only sandbox) and `gemini` (Antigravity CLI, `agy --mode plan`) run alongside the 7 Claude specialists via `scripts/run-external-review.sh`. Codex runs inside the repo checkout and can read around the diff; Gemini reviews from the diff and context files only, because with repo access it explores until the time limit. Their findings go through the same verifier and synthesis as everyone else's, so agreement between a Claude specialist and an external model counts as cross-reviewer agreement.
+- An external reviewer never fails the run: if its CLI is missing, logged out, times out (540s) or returns unparseable output, it is recorded in `reviewersSkipped` with the reason. `reviewersSkipped` also lists a requirements-checker that skipped for weak acceptance criteria. Raw CLI output and logs are kept under `<workDir>/external/`.
+- To run without them, pass `reviewers` with only the specialist keys. Model overrides: `ATHENA_GEMINI_MODEL`, `ATHENA_CODEX_MODEL`.

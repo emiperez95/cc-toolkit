@@ -1,7 +1,7 @@
 export const meta = {
   name: 'athena-pr-reviewer-workflow',
-  description: 'PR review pipeline with full artifact persistence: gather → 7 Opus specialists → Sonnet batched verifiers → Sonnet synthesis. Each stage writes its output to /tmp/athena-review-${PR}/ for forensics. Prompts + scripts are bundled in this skill at ~/.claude/skills/athena-pr-reviewer-workflow/.',
-  whenToUse: 'Invoke when reviewing a PR via workflow-mode athena. args: { prNumber: number (required), repoPath: string (required, absolute path to PR repo checkout), jiraTicket?: string, reviewers?: string[] }. Defaults to all 7 Claude specialists.',
+  description: 'PR review pipeline with full artifact persistence: gather → 7 Opus specialists + 2 external reviewers (Codex, Gemini) → Sonnet batched verifiers → Sonnet synthesis. Each stage writes its output to /tmp/athena-review-${PR}/ for forensics. Prompts + scripts are bundled in this skill at ~/.claude/skills/athena-pr-reviewer-workflow/.',
+  whenToUse: 'Invoke when reviewing a PR via workflow-mode athena. args: { prNumber: number (required), repoPath: string (required, absolute path to PR repo checkout), jiraTicket?: string, reviewers?: string[] }. Defaults to all 9 reviewers: the 7 Claude specialists plus the external "codex" and "gemini" reviewers, which are skipped (not failed) when their CLI is unavailable.',
   phases: [
     { title: 'Gather' },
     { title: 'Review' },
@@ -41,6 +41,11 @@ const ALL_SPECIALISTS = [
   { key: 'code-reviewer',        promptFile: 'code-reviewer.md' },
   { key: 'simplifier',           promptFile: 'simplifier.md' },
   { key: 'requirements-checker', promptFile: 'requirements-checker.md' },
+  // External (non-Claude) reviewers: a thin Sonnet agent shells out to the CLI
+  // via scripts/run-external-review.sh, which always leaves a review file behind
+  // (a "skipped" one if the CLI is missing, logged out or times out).
+  { key: 'codex',  external: true },
+  { key: 'gemini', external: true },
 ]
 
 const SPECIALISTS = requestedReviewers
@@ -176,7 +181,7 @@ Step 3: Return JSON matching the schema:
 If the script fails or either file is missing, set ok=false and put the error in notes.
 
 CRITICAL: Do NOT inline the file contents in your response. Just confirm sizes + that subdirs exist.`,
-  { label: 'gather-context', schema: GATHER_SCHEMA }
+  { label: 'gather-context', schema: GATHER_SCHEMA, model: 'sonnet', effort: 'low' }
 )
 
 if (!gather || !gather.ok) {
@@ -215,6 +220,21 @@ Rules:
 - Cite file:line using the diff's line-number annotations.
 - For requirements-checker: if acceptance criteria in the context are missing or only vague freeform prose, save { reviewerKey: "${spec.key}", skipped: true, skipReason: "insufficient AC quality", findings: [] } to ${outPath} and return the same.
 - The Write to ${outPath} is REQUIRED (artifact persistence). The structured return is also required (workflow consumes it directly).`
+}
+
+function externalReviewerPrompt(spec) {
+  const outPath = `${reviewsDir}/${spec.key}.json`
+  return `You are a thin wrapper around the "${spec.key}" external reviewer CLI. Do NOT review the PR yourself.
+
+Step 1: Run this single Bash command with the Bash tool's timeout set to 600000 ms (the script enforces its own 540s limit and always exits 0):
+
+  ${SCRIPTS_DIR}/run-external-review.sh ${spec.key} ${workDir} ${repoPath}
+
+Step 2: Read ${outPath} (the script always writes it).
+
+Step 3: Return that file's JSON as your structured output, unchanged: same reviewerKey, findings, notes, and skipped/skipReason if present. Do not add, drop, reword or re-rank findings.
+
+If the Bash call itself fails or ${outPath} does not exist afterwards, return { reviewerKey: "${spec.key}", skipped: true, skipReason: "<one line saying what happened>", findings: [] }.`
 }
 
 function verifierBatchPrompt(reviewerKey, findingsCount) {
@@ -303,21 +323,36 @@ Return JSON matching the schema. Every finding ID 0..${verifiedFindings.length -
 
 phase('Review')
 
+// Reviewers that did not run (as opposed to ran and found nothing), with why.
+const skipReasons = {}
+
 const perReviewer = await pipeline(
   SPECIALISTS,
-  spec => agent(reviewerPrompt(spec), {
-    label: `review:${spec.key}`,
-    phase: 'Review',
-    schema: REVIEW_SCHEMA,
-    model: 'opus',
-  }),
+  spec => spec.external
+    ? agent(externalReviewerPrompt(spec), {
+        label: `review:${spec.key}`,
+        phase: 'Review',
+        schema: REVIEW_SCHEMA,
+        model: 'sonnet',
+        effort: 'low',
+      })
+    : agent(reviewerPrompt(spec), {
+        label: `review:${spec.key}`,
+        phase: 'Review',
+        schema: REVIEW_SCHEMA,
+        model: 'opus',
+        effort: 'high',
+      }),
   async (review, spec) => {
+    if (!review) skipReasons[spec.key] = 'reviewer agent returned nothing'
+    else if (review.skipped) skipReasons[spec.key] = review.skipReason || 'skipped'
     if (!review || review.skipped || !review.findings?.length) return []
     const batch = await agent(verifierBatchPrompt(spec.key, review.findings.length), {
       label: `verify-batch:${spec.key}`,
       phase: 'Verify',
       schema: BATCH_VERDICT_SCHEMA,
       model: 'sonnet',
+      effort: 'medium',
     })
     if (!batch || !Array.isArray(batch.verdicts)) {
       // Verifier failed — default all to VERIFIED so we don't silently drop findings.
@@ -370,6 +405,7 @@ if (verified.length > 0) {
     phase: 'Synthesize',
     schema: SYNTHESIS_SCHEMA,
     model: 'sonnet',
+    effort: 'medium',
   })
 }
 
@@ -465,6 +501,7 @@ const finalReport = {
   reportPath,
   reviewersRun: SPECIALISTS.map(s => s.key),
   reviewersWithNoFindings: skippedReviewers,
+  reviewersSkipped: Object.entries(skipReasons).map(([key, reason]) => ({ key, reason })),
   totals: {
     rawFindings: all.length,
     verified: verified.length,
@@ -512,6 +549,7 @@ ${JSON.stringify(finalReport, null, 2)}`,
     label: 'save-report',
     phase: 'Synthesize',
     model: 'haiku',
+    effort: 'low',
     schema: {
       type: 'object',
       additionalProperties: false,

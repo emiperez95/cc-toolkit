@@ -1,7 +1,7 @@
 {
   "name": "athena-pr-reviewer-workflow",
-  "version": "0.1.0",
-  "description": "PR reviewer that runs in a background workflow — main thread stays clean while 7 parallel Opus specialists, batched Sonnet verifiers, and a synthesis pass produce a themed, verified findings report. Self-contained (bundles its own reviewer prompts + context scripts).",
+  "version": "0.2.0",
+  "description": "PR reviewer that runs in a background workflow — main thread stays clean while 7 parallel Opus specialists, external Codex and Gemini reviewers, batched Sonnet verifiers, and a synthesis pass produce a themed, verified findings report. Self-contained (bundles its own reviewer prompts + context scripts).",
   "author": {
     "name": "Emiliano Perez"
   },
