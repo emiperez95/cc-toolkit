@@ -40,7 +40,7 @@ Or install individual plugins:
 
 | Name | Description |
 |------|-------------|
-| **athena-pr-reviewer-workflow** | PR reviewer that runs in a background workflow — 7 Opus specialists + Sonnet verifiers + Sonnet synthesis, returning a themed verified-findings report |
+| **athena-pr-reviewer-workflow** | PR reviewer that runs in a background workflow — 7 Opus specialists + Codex and Gemini external reviewers + Sonnet verifiers + Sonnet synthesis, returning a themed verified-findings report |
 | **harvest-timesheet** | Automate Harvest timesheet filling from Google Calendar meetings |
 | **paper-hunt** | Academic literature research assistant — finds papers, verifies they exist before they enter your bibliography, and searches your own library with local embeddings (no API keys, no external service) |
 | **informe-tutor** | Writing tutor for an InCo (FIng, UdelaR) engineering thesis — diagnoses drafts, budgets pages against 12 measured theses, critiques and scaffolds per paragraph, but never writes report prose |
@@ -63,12 +63,19 @@ Or install individual plugins:
 
 **Athena Features:**
 - 7 specialized Claude reviewers on Opus (comments, tests, errors, types, general, simplifier, requirements-checker)
+- 2 external reviewers for a second-model opinion: Codex (Codex CLI) and Gemini (Antigravity CLI); skipped, not failed, when a CLI is unavailable
 - Runs entirely inside a background Workflow — reviewer agents stay out of main-thread context
 - Batched Sonnet verifiers act as a hallucination filter (VERIFIED / PARTIAL / REJECTED)
 - Sonnet synthesis pass groups findings across reviewers into emergent themes; cross-reviewer agreement boosts severity
 - Annotated diff with explicit line numbers for accurate references
 - Full artifact persistence under `/tmp/athena-review-<PR>/` for forensics
 - Self-contained: bundles its own reviewer prompts and context-gathering scripts
+
+### Hooks
+
+| Name | Description |
+|------|-------------|
+| **workflow-model-tiering** | Makes every `agent()` call in a Workflow script name its model and effort. Installing the plugin registers the hook; it also ships a skill with the tiering rubric |
 
 ## Requirements
 

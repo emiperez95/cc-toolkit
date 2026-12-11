@@ -1,0 +1,16 @@
+{
+  "description": "Checks model and effort tiering on every Workflow launch",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Workflow",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/workflow-model-tiering.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

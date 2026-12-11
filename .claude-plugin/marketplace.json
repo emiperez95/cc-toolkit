@@ -44,7 +44,7 @@
     {
       "name": "athena-pr-reviewer-workflow",
       "source": "./skills/athena-pr-reviewer-workflow",
-      "description": "Skill: PR reviewer \u2014 7 Opus specialists + Sonnet batched verifiers + Sonnet synthesis run inside a background Workflow, keeping reviewer agents out of main-thread context and returning a themed, verified findings report"
+      "description": "Skill: PR reviewer \u2014 7 Opus specialists + Codex and Gemini external reviewers + Sonnet batched verifiers + Sonnet synthesis run inside a background Workflow, keeping reviewer agents out of main-thread context and returning a themed, verified findings report"
     },
     {
       "name": "harvest-timesheet",
@@ -80,6 +80,11 @@
       "name": "informe-tutor",
       "source": "./skills/informe-tutor",
       "description": "Skill: Writing tutor for an InCo (FIng, UdelaR) engineering thesis \u2014 diagnoses drafts, budgets pages against 12 measured theses, critiques and scaffolds, but never writes report prose"
+    },
+    {
+      "name": "workflow-model-tiering",
+      "source": "./hooks/workflow-model-tiering",
+      "description": "Hook: Makes every agent() call in a Workflow script name its model and effort, with a skill for the tiering rubric"
     }
   ]
 }
