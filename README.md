@@ -75,7 +75,7 @@ Or install individual plugins:
 
 | Name | Description |
 |------|-------------|
-| **workflow-model-tiering** | Makes every `agent()` call in a Workflow script name its model and effort. Installing the plugin registers the hook; it also ships a skill with the tiering rubric |
+| **workflow-model-tiering** | Makes every `agent()` call in a Workflow script, and every Agent-tool call (except a fork), name its model and effort. Installing the plugin registers the hook; it also ships a skill with the tiering rubric |
 
 ## Requirements
 
