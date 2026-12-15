@@ -319,7 +319,7 @@ def check_agent_call(payload, verify_check):
                     "a `model` (%r) that is not one of %s" % (model, ", ".join(TIERS)))
     if effort not in EFFORTS:
         gaps.append("no `effort`" if effort in (None, "") else
-                    "a `effort` (%r) that is not one of %s" % (effort, ", ".join(EFFORTS)))
+                    "an `effort` (%r) that is not one of %s" % (effort, ", ".join(EFFORTS)))
     description = ti.get("description")
     if not isinstance(description, str):
         description = ""
