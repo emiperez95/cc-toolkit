@@ -84,7 +84,7 @@
     {
       "name": "workflow-model-tiering",
       "source": "./hooks/workflow-model-tiering",
-      "description": "Hook: Makes every agent() call in a Workflow script name its model and effort, with a skill for the tiering rubric"
+      "description": "Hook: Makes every agent() call in a Workflow script and every Agent-tool call name its model and effort, with a skill for the tiering rubric"
     }
   ]
 }

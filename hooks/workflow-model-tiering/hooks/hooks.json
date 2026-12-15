@@ -1,9 +1,9 @@
 {
-  "description": "Checks model and effort tiering on every Workflow launch",
+  "description": "Checks model and effort tiering on every Workflow launch and Agent-tool call",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Workflow",
+        "matcher": "Workflow|Agent",
         "hooks": [
           {
             "type": "command",

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for Claude Code's Workflow tool.
+"""PreToolUse hook for Claude Code's Workflow and Agent tools.
 
 Makes the authoring step pick a model and an effort level for every agent()
 call instead of silently inheriting the session model. A denial is fed back to
 the model that wrote the script, so the rubric below is the teaching channel:
 the model reads it, fixes the script and tries again.
 
-Checks:
+Workflow checks:
   A   deny  an agent() call has no explicit model:
   A2  deny  an agent() call has no explicit effort:
   B   deny  rubber-stamping: every agent in a large workflow is on the same
@@ -15,6 +15,12 @@ Checks:
             regex cannot tell an adversarial refutation stage (needs fable)
             from a smoke test labelled "verify" (sonnet is right), so a human
             decides.
+
+Agent-tool calls get the same checks on the call's own input: A (model),
+A2 (effort) and C (the description names a verify/judge stage and the model
+is not fable). B does not apply to a single call. A fork
+(subagent_type "fork") is allowed without checks: it always runs on the
+parent's model and ignores `model`.
 
 The plugin registers this hook through hooks/hooks.json; nothing to wire up.
 
@@ -55,7 +61,8 @@ RUBRIC = """
 Pick one of four model + effort pairs for each stage, the smallest that does it:
 
   haiku  + low    mechanical steps: rename, format, move files, save a report
-  sonnet + high   gather, tool calls, reading documents, running commands
+  sonnet + high   gather, tool calls, reading documents, running commands,
+                  web research and scouting
   fable  + low    review, judge, verify, synthesize, write code
   fable  + high   the hardest stage only
 
@@ -296,6 +303,51 @@ def read_source(payload):
     return None
 
 
+def check_agent_call(payload, verify_check):
+    """Checks A, A2 and C for one Agent-tool call. Always exits."""
+    ti = payload.get("tool_input")
+    if not isinstance(ti, dict):
+        allow_silently()
+    # A fork always inherits the parent's model, so there is nothing to choose.
+    if ti.get("subagent_type") == "fork":
+        allow_silently()
+
+    model, effort = ti.get("model"), ti.get("effort")
+    gaps = []
+    if model not in TIERS:
+        gaps.append("no `model`" if model in (None, "") else
+                    "a `model` (%r) that is not one of %s" % (model, ", ".join(TIERS)))
+    if effort not in EFFORTS:
+        gaps.append("no `effort`" if effort in (None, "") else
+                    "a `effort` (%r) that is not one of %s" % (effort, ", ".join(EFFORTS)))
+    description = ti.get("description")
+    if not isinstance(description, str):
+        description = ""
+    if gaps:
+        decide("deny", (
+            "This Agent call%s has %s.\n\n"
+            "The user requires every Agent-tool call to set both `model` and "
+            "`effort` explicitly, so a subagent never inherits the session "
+            "model by default. The user configured this hook: it is the "
+            "instruction the Agent tool's description asks for before you set "
+            "`effort`. Add both parameters to the call and launch it again. "
+            "Only a fork (subagent_type \"fork\") is exempt.\n\n%s"
+            % (' ("%s")' % description[:60] if description else "",
+               " and ".join(gaps), RUBRIC)))
+
+    if verify_check and model != "fable" and SKEPTIC.search(description):
+        decide("ask", (
+            "This Agent call looks like verification but does not run on fable:"
+            "\n\n  %s  -> %s\n\n"
+            "If it adversarially refutes claims, run it on fable + low -- a cheap "
+            "skeptic rubber-stamps the work it checks and removes the whole value "
+            "of the pattern. If it is a smoke test (does the page load, did the "
+            "deploy land), sonnet + high is correct and you can approve."
+            % (description[:60], model)))
+
+    allow_silently()
+
+
 def env_int(name, default):
     try:
         return int(os.environ[name])
@@ -327,6 +379,11 @@ def main():
         payload = json.load(sys.stdin)
     except Exception:
         allow_silently()
+    if not isinstance(payload, dict):
+        allow_silently()
+
+    if payload.get("tool_name") == "Agent":
+        check_agent_call(payload, verify_check)
 
     src = read_source(payload)
     if not src:
