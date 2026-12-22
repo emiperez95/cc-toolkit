@@ -14,7 +14,7 @@ import unittest
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "..", "hooks", "workflow-model-tiering.py")
-GATHER = "agent('p', {label:'gather', model:'sonnet', effort:'high'});"
+GATHER = "agent('p', {label:'gather', model:'sonnet', effort:'low'});"
 
 
 def run(stdin, env=None):
@@ -45,7 +45,7 @@ class AgentCalls(unittest.TestCase):
         self.assertEqual(d, "deny")
         self.assertIn("no `model` and no `effort`", r)
         self.assertIn("The user requires", r)
-        self.assertIn("sonnet + high", r)
+        self.assertIn("sonnet + low", r)
 
     def test_no_effort_is_denied(self):
         d, r = run(agent(description="scout", prompt="x", model="sonnet"))
@@ -73,16 +73,17 @@ class AgentCalls(unittest.TestCase):
                 self.assertEqual(run(agent(description="research", prompt="x",
                                            model=model, effort=effort))[0], None)
 
-    def test_verify_off_fable_asks(self):
-        for model in ("sonnet", "opus", "haiku"):
+    def test_verify_off_a_top_model_asks(self):
+        for model in ("sonnet", "haiku"):
             d, r = run(agent(description="Verify claims", prompt="x",
                              model=model, effort="high"))
             self.assertEqual(d, "ask")
             self.assertIn("-> %s" % model, r)
 
-    def test_verify_on_fable_is_allowed(self):
-        self.assertEqual(run(agent(description="verify claims", prompt="x",
-                                   model="fable", effort="low"))[0], None)
+    def test_verify_on_a_top_model_is_allowed(self):
+        for model, effort in (("opus", "high"), ("fable", "low")):
+            self.assertEqual(run(agent(description="verify claims", prompt="x",
+                                       model=model, effort=effort))[0], None)
 
     def test_verify_check_off_switches(self):
         payload = agent(description="verify claims", prompt="x",
@@ -130,13 +131,19 @@ class WorkflowCalls(unittest.TestCase):
         self.assertEqual(d, "deny")
         self.assertIn("no explicit effort:", r)
 
-    def test_all_fable_six_agents_is_denied(self):
-        script = "\n".join("agent('p', {label:'s%d', model:'fable', effort:'low'})" % i
+    def test_six_agents_on_one_top_model_is_denied(self):
+        for model in ("opus", "fable"):
+            script = "\n".join("agent('p', {label:'s%d', model:'%s', effort:'high'})" % (i, model)
+                               for i in range(6))
+            d, r = run(workflow(script))
+            self.assertEqual(d, "deny")
+            self.assertIn("All 6 agent() calls are set to %s" % model, r)
+            self.assertEqual(run(workflow(script), {"WORKFLOW_TIERING_SAME_MODEL_MIN": "7"})[0], None)
+
+    def test_six_agents_on_sonnet_is_allowed(self):
+        script = "\n".join("agent('p', {label:'s%d', model:'sonnet', effort:'low'})" % i
                            for i in range(6))
-        d, r = run(workflow(script))
-        self.assertEqual(d, "deny")
-        self.assertIn("All 6 agent() calls are set to fable", r)
-        self.assertEqual(run(workflow(script), {"WORKFLOW_TIERING_SAME_MODEL_MIN": "7"})[0], None)
+        self.assertEqual(run(workflow(script))[0], None)
 
     def test_verify_on_sonnet_asks(self):
         script = GATHER + "agent('p', {label:'verify', model:'sonnet', effort:'high'})"
@@ -145,8 +152,13 @@ class WorkflowCalls(unittest.TestCase):
 
     def test_good_script_is_allowed(self):
         self.assertEqual(run(workflow(
-            GATHER + "agent('p', {label:'verify', model:'fable', effort:'low'});"
-            "agent('p', {label:'save', model:'haiku', effort:'low'})"))[0], None)
+            GATHER + "agent('p', {label:'verify', model:'opus', effort:'high'});"
+            "agent('p', {label:'save', model:'sonnet', effort:'low'})"))[0], None)
+
+    def test_verify_that_can_drop_to_sonnet_asks(self):
+        verify = "agent('p', {label:'verify', model: x ? 'opus' : '%s', effort:'high'})"
+        self.assertEqual(run(workflow(GATHER + verify % "sonnet"))[0], "ask")
+        self.assertEqual(run(workflow(GATHER + verify % "fable"))[0], None)
 
     def test_payload_without_tool_name_is_read_as_a_workflow(self):
         self.assertEqual(run(json.dumps(
