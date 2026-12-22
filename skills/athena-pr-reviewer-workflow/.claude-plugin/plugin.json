@@ -1,6 +1,6 @@
 {
   "name": "athena-pr-reviewer-workflow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "PR reviewer that runs in a background workflow — main thread stays clean while 7 parallel Claude specialists, external Codex and Gemini reviewers, batched verifiers, and a synthesis pass produce a themed, verified findings report. Self-contained (bundles its own reviewer prompts + context scripts).",
   "author": {
     "name": "Emiliano Perez"

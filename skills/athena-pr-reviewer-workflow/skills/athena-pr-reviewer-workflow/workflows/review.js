@@ -340,8 +340,8 @@ const perReviewer = await pipeline(
         label: `review:${spec.key}`,
         phase: 'Review',
         schema: REVIEW_SCHEMA,
-        model: 'fable',
-        effort: 'low',
+        model: 'opus',
+        effort: 'high',
       }),
   async (review, spec) => {
     if (!review) skipReasons[spec.key] = 'reviewer agent returned nothing'
@@ -351,8 +351,8 @@ const perReviewer = await pipeline(
       label: `verify-batch:${spec.key}`,
       phase: 'Verify',
       schema: BATCH_VERDICT_SCHEMA,
-      model: 'fable',
-      effort: 'low',
+      model: 'opus',
+      effort: 'high',
     })
     if (!batch || !Array.isArray(batch.verdicts)) {
       // Verifier failed — default all to VERIFIED so we don't silently drop findings.
@@ -396,7 +396,7 @@ const rejected = all.filter(f => f.verdict?.verdict === 'REJECTED')
 const SEV_RANK = { Low: 0, Medium: 1, High: 2, Critical: 3 }
 const SEV_FROM_RANK = ['Low', 'Medium', 'High', 'Critical']
 
-// Synthesis pass: one Fable call to group verified findings across reviewers and
+// Synthesis pass: one Opus call to group verified findings across reviewers and
 // assign emergent themes. Replaces the string-prefix dedup (which never matched).
 let synthesisResult = null
 if (verified.length > 0) {
@@ -404,8 +404,8 @@ if (verified.length > 0) {
     label: 'synthesize',
     phase: 'Synthesize',
     schema: SYNTHESIS_SCHEMA,
-    model: 'fable',
-    effort: 'low',
+    model: 'opus',
+    effort: 'high',
   })
 }
 

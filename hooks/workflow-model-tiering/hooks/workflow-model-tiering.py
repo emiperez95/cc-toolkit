@@ -11,14 +11,14 @@ Workflow checks:
   A2  deny  an agent() call has no explicit effort:
   B   deny  rubber-stamping: every agent in a large workflow is on the same
             top model (all fable or all opus)
-  C   ask   a verify/judge/critic stage does not run on fable. Not a denial: a
-            regex cannot tell an adversarial refutation stage (needs fable)
-            from a smoke test labelled "verify" (sonnet is right), so a human
-            decides.
+  C   ask   a verify/judge/critic stage does not run on a top model (opus or
+            fable). Not a denial: a regex cannot tell an adversarial
+            refutation stage (needs a top model) from a smoke test labelled
+            "verify" (sonnet is right), so a human decides.
 
 Agent-tool calls get the same checks on the call's own input: A (model),
 A2 (effort) and C (the description names a verify/judge stage and the model
-is not fable). B does not apply to a single call. A fork
+is not opus or fable). B does not apply to a single call. A fork
 (subagent_type "fork") is allowed without checks: it always runs on the
 parent's model and ignores `model`.
 
@@ -50,7 +50,8 @@ TIERS = ("opus", "sonnet", "haiku", "fable")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # Stages where cheapening the model quietly destroys the point of the pattern.
 SKEPTIC = re.compile(r"verif|judge|critic|refute|skeptic|adversar", re.I)
-# The models where putting every stage on one of them is the expensive default.
+# The models strong enough for a skeptic stage. Putting every stage of a large
+# workflow on one of them is the expensive default.
 TOP_MODELS = ("fable", "opus")
 # A one-model script only counts as rubber-stamping once it is big enough that
 # the uniformity is a real choice, not a small script that needs that model.
@@ -58,21 +59,22 @@ SAME_MODEL_MIN_AGENTS = 6
 FANOUT_ADVISORY_AT = 12
 
 RUBRIC = """
-Pick one of four model + effort pairs for each stage, the smallest that does it:
+Pick one of three model + effort pairs for each stage, the smallest that does it:
 
-  haiku  + low    mechanical steps: rename, format, move files, save a report
-  sonnet + high   gather, tool calls, reading documents, running commands,
-                  web research and scouting
-  fable  + low    review, judge, verify, synthesize, write code
-  fable  + high   the hardest stage only
+  sonnet + low    fast, well-defined work: gather, tool calls, reading
+                  documents, running commands, scouting, mechanical steps,
+                  small edits from a concrete plan
+  opus   + high   anything that needs judgment: review, verify, judge,
+                  synthesize, non-trivial code
+  opus   + max    one long, autonomous, multi-agent job. Not for a fan-out
+                  leg or a refactor
 
-Model and effort are one choice. A big model at low effort can score below a
-smaller one at high effort (opus + low is below sonnet + high), so name both.
+Model and effort are one choice, so name both.
 
-Rule of thumb: a sonnet gather feeding a fable skeptic is safe. A fable gather
+Rule of thumb: a sonnet gather feeding an opus skeptic is safe. An opus gather
 feeding a cheap skeptic ships wrong facts.
 
-(Pairs chosen from Artificial Analysis benchmark data of 12 Nov 2026. Revisit
+(Pairs chosen from Artificial Analysis benchmark data of 21 Dec 2026. Revisit
 them when new models ship.)
 """.strip()
 
@@ -335,14 +337,14 @@ def check_agent_call(payload, verify_check):
             % (' ("%s")' % description[:60] if description else "",
                " and ".join(gaps), RUBRIC)))
 
-    if verify_check and model != "fable" and SKEPTIC.search(description):
+    if verify_check and model not in TOP_MODELS and SKEPTIC.search(description):
         decide("ask", (
-            "This Agent call looks like verification but does not run on fable:"
+            "This Agent call looks like verification but does not run on opus or fable:"
             "\n\n  %s  -> %s\n\n"
-            "If it adversarially refutes claims, run it on fable + low -- a cheap "
+            "If it adversarially refutes claims, run it on opus + high -- a cheap "
             "skeptic rubber-stamps the work it checks and removes the whole value "
             "of the pattern. If it is a smoke test (does the page load, did the "
-            "deploy land), sonnet + high is correct and you can approve."
+            "deploy land), sonnet + low is correct and you can approve."
             % (description[:60], model)))
 
     allow_silently()
@@ -360,7 +362,7 @@ def main():
     parser.add_argument("--report", metavar="SCRIPT",
                         help="print the tier of each agent() call and exit")
     parser.add_argument("--no-verify-check", action="store_true",
-                        help="do not ask about verify/judge stages off fable")
+                        help="do not ask about verify/judge stages off opus/fable")
     parser.add_argument("--same-model-min", type=int,
                         default=env_int("WORKFLOW_TIERING_SAME_MODEL_MIN", SAME_MODEL_MIN_AGENTS),
                         metavar="N", help="smallest workflow the same-model "
@@ -407,7 +409,7 @@ def main():
         if len(tiers) == 1 and tiers <= set(TOP_MODELS):
             top_counts[next(iter(tiers))] += 1
         label = "%s %s" % (opt(call, "label") or "", opt(call, "phase") or "")
-        if SKEPTIC.search(label) and tiers and tiers != {"fable"}:
+        if SKEPTIC.search(label) and tiers and not tiers <= set(TOP_MODELS):
             cheap_skeptics.append("%s  -> %s" % (describe(line, call), model))
 
     advisory = ""
@@ -431,16 +433,16 @@ def main():
             "inheriting it, so the tiering decision has not actually been made.\n\n"
             "Which of these stages are genuinely reasoning-bound (review, judge, "
             "verify, synthesize, write code), and which are gather, tool or "
-            "mechanical work? Move the latter to sonnet + high or haiku + low.\n\n%s%s"
+            "mechanical work? Move the latter to sonnet + low.\n\n%s%s"
             % (len(calls), stamped[0], RUBRIC, advisory)))
 
     if cheap_skeptics and verify_check:
         decide("ask", (
-            "These stages look like verification but do not run on fable:\n\n%s\n\n"
-            "If they adversarially refute claims, run them on fable + low -- a cheap "
+            "These stages look like verification but do not run on opus or fable:\n\n%s\n\n"
+            "If they adversarially refute claims, run them on opus + high -- a cheap "
             "skeptic rubber-stamps the gather stage and removes the whole value of "
             "the pattern. If they are smoke tests (does the page load, did the "
-            "deploy land), sonnet + high is correct and you can approve."
+            "deploy land), sonnet + low is correct and you can approve."
             % "\n".join(cheap_skeptics)))
 
     allow_silently()
