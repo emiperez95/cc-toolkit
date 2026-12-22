@@ -62,7 +62,7 @@ Or install individual plugins:
 - Config stored at `~/.claude/harvest-timesheet.local.md`
 
 **Athena Features:**
-- 7 specialized Claude reviewers on Fable at low effort (comments, tests, errors, types, general, simplifier, requirements-checker)
+- 7 specialized Claude reviewers on Opus at high effort (comments, tests, errors, types, general, simplifier, requirements-checker)
 - 2 external reviewers for a second-model opinion: Codex (Codex CLI) and Gemini (Antigravity CLI); skipped, not failed, when a CLI is unavailable
 - Runs entirely inside a background Workflow — reviewer agents stay out of main-thread context
 - Batched verifiers act as a hallucination filter (VERIFIED / PARTIAL / REJECTED)
