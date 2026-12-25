@@ -1,24 +1,65 @@
 ---
 name: gemini
-description: Gemini (via Antigravity CLI) for Large Codebase Analysis
+description: Run a prompt on a Gemini model with the Antigravity CLI - large codebase analysis, second opinions or writing, with a choice of model and effort
+argument-hint: "[model] [effort] <prompt>"
 ---
 
-# Gemini for Large Codebase Analysis
+# Gemini via the Antigravity CLI
 
-Use Google's Antigravity CLI (`agy`) to hand a large-codebase question to a Gemini model. It replaces the retired Gemini CLI, which Google no longer supports for personal accounts.
+Use Google's Antigravity CLI (`agy`) to hand a prompt to a Gemini model: a large-codebase question, a second opinion or a piece of writing. It replaces the retired Gemini CLI, which Google no longer supports for personal accounts.
 
 `agy` runs an agent that reads the workspace with its own tools, so it can cover whole directories without loading them into Claude's context.
 
 ## Command Shape
 
 ```bash
-agy --mode plan --model gemini-4-neon-medium -p "<prompt>" </dev/null
+agy --mode plan --model <model-id> -p "<prompt>
+
+Answer directly in your reply. Do not create a plan, an artifact or any file." </dev/null
 ```
 
 - **Flags go before `-p`.** `-p` takes the next argument as its prompt, so `agy -p --mode plan "..."` fails.
-- **`--mode plan`** keeps the run read-only. Always use it for analysis.
+- **`--mode plan`** keeps the run read-only. Always use it.
+- **End every prompt with the "Answer directly" line.** Without it, plan mode often writes an `implementation_plan.md` and asks for approval instead of answering, above all for writing tasks.
 - **`</dev/null`** stops the CLI from waiting on stdin when run from the Bash tool.
-- **`--model`** is optional. Run `agy models` to see what is available; pick a higher tier (for example `gemini-4-neon-high`) for harder questions.
+- **`--model`** sets the model and the effort together. The next section says how to choose it.
+
+The examples further down leave out `--model` and the "Answer directly" line to stay short. Add both.
+
+## Choosing the Model and Effort
+
+The user can name a model, and an effort after it, at the start of the arguments or anywhere in plain words:
+
+```
+/gemini carbon high rewrite this paragraph
+/gemini neon @src/ overview
+/gemini audit @src/api/ for missing auth checks, use Carbon
+```
+
+**1. List the current models.** Do not rely on model names from memory or from this file:
+
+```bash
+agy models </dev/null
+```
+
+The effort is the last part of the ID: `gemini-4-carbon-high` is Carbon at high effort.
+
+**2. Pick the model.**
+- **The user named one:** use it. Match a short name to the newest listed model of that family (`carbon` means the highest-numbered `gemini-*-carbon-*`). A full ID is used as it is, even if it is not in the list.
+- **The word is about the subject, not a request for a model:** it is part of the prompt, as in "explain carbon emissions". So is a first word that is neither a model ID nor a listed family.
+- **The user named none:** pick by task:
+
+| Task | Model | Effort |
+|---|---|---|
+| Writing, hard reasoning | newest Carbon | `high` |
+| Everyday code and codebase analysis | newest Neon | `medium` |
+| Quick and simple | newest Neon | `low` |
+
+If a family in this table is no longer listed, choose the closest one from the list. The list can also hold non-Gemini models; use those only when the user names one.
+
+**3. Set the effort.** An effort the user gives always wins. If they give a full ID and a different effort, use the ID with that effort. If they give none and the ID does not include one, use the table's effort for the task, also when they named the model. If the model has no ID with that effort, use the closest one listed and say so.
+
+**4. Tell the user which model ID ran.** If the CLI rejects the model, show the error and the list. Do not switch to another model without saying so.
 
 ## Pointing It at Files
 
@@ -84,20 +125,22 @@ Invoke this skill when:
 - Current context window is insufficient for the task
 - Verifying if features, patterns, or security measures are implemented
 - A second opinion from a non-Claude model is wanted
-- User explicitly requests using Gemini for analysis
+- A piece of writing should be drafted or rewritten by Gemini
+- User explicitly requests using Gemini
 
 ## Execution Instructions
 
-1. Construct the `agy --mode plan -p` command with `@` references for the files/directories in scope
-2. Run it with the Bash tool; allow a generous timeout (a small question takes ~30s, a whole-codebase one several minutes)
-3. Capture and return the analysis
-4. Summarize key findings if output is very long
-5. Provide actionable insights based on the response
+1. Choose the model and effort (see above)
+2. Construct the `agy --mode plan --model <model-id> -p` command from the user's prompt, without the model and effort words, with `@` references for any files/directories in scope
+3. Run it with the Bash tool; allow a generous timeout (a small question takes ~30s, a high-effort or whole-codebase one several minutes)
+4. Return the response and name the model used
+5. For analysis, summarize key findings if the output is very long and add actionable insights. For writing, return drafts in full
 
 ## Important Notes
 
 - Paths in `@` references are relative to the current working directory
-- This is read-only analysis: keep `--mode plan`, never pass `--dangerously-skip-permissions`
+- Runs are read-only: keep `--mode plan`, never pass `--dangerously-skip-permissions`
+- The prompt, and any file `agy` reads, is sent to Google
 - Be specific in prompts for accurate results
 - For machine-readable output add `--output-format json`
 
