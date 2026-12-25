@@ -1,7 +1,7 @@
 {
   "name": "gemini-command",
-  "version": "1.1.0",
-  "description": "Gemini via Google's Antigravity CLI (agy) - large codebase analysis with a Gemini model",
+  "version": "1.2.0",
+  "description": "Gemini via Google's Antigravity CLI (agy) - codebase analysis, second opinions and writing, with a choice of model and effort",
   "author": {
     "name": "Emiliano Perez"
   },
