@@ -79,7 +79,9 @@ case "$KEY" in
     command -v codex >/dev/null 2>&1 || skip "codex CLI not installed"
     MODEL_ARGS=()
     [[ -n "${ATHENA_CODEX_MODEL:-}" ]] && MODEL_ARGS=(--model "$ATHENA_CODEX_MODEL")
-    with_timeout "$TIMEOUT" codex exec --sandbox read-only --skip-git-repo-check --ephemeral \
+    # --disable apps: the sandbox does not cover the account's ChatGPT connectors
+    # (Gmail, GitHub, Drive), and the diff under review can be someone else's text.
+    with_timeout "$TIMEOUT" codex exec --disable apps --sandbox read-only --skip-git-repo-check --ephemeral \
       ${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"} \
       --output-schema "$SCHEMA" -o "$RAW" "$PROMPT" </dev/null >"$LOG" 2>&1
     RC=$?

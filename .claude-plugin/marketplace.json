@@ -39,7 +39,7 @@
     {
       "name": "gemini",
       "source": "./commands/gemini",
-      "description": "Command: Large codebase analysis with Gemini via the Antigravity CLI (agy)"
+      "description": "Command: Large codebase analysis, audio and video understanding with Gemini via the Antigravity CLI (agy)"
     },
     {
       "name": "athena-pr-reviewer-workflow",
@@ -59,7 +59,7 @@
     {
       "name": "codex",
       "source": "./commands/codex",
-      "description": "Command: OpenAI Codex CLI integration with local and cloud execution support, plus image generation and editing"
+      "description": "Command: OpenAI Codex CLI integration with local and cloud execution support, plus image, music and sound generation"
     },
     {
       "name": "memory-compact",

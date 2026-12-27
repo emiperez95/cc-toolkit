@@ -32,8 +32,8 @@ Or install individual plugins:
 
 | Name | Description |
 |------|-------------|
-| **gemini** | Large codebase analysis with Gemini via the Antigravity CLI (`agy`) |
-| **codex** | OpenAI Codex CLI with local and cloud execution modes, plus image generation and editing |
+| **gemini** | Large codebase analysis, audio and video understanding with Gemini via the Antigravity CLI (`agy`) |
+| **codex** | OpenAI Codex CLI with local and cloud execution modes, plus image, music and sound generation |
 | **memory-compact** | Compact and reorganize Claude Code auto-memory files |
 
 ### Skills
