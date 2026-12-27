@@ -1,12 +1,12 @@
 ---
 name: codex
-description: Run a prompt on an OpenAI model with the Codex CLI - coding, review, analysis or writing, with a choice of model and effort
+description: Run a prompt on an OpenAI model with the Codex CLI - coding, review, analysis, writing or image generation and editing, with a choice of model and effort
 argument-hint: "[model] [effort] <prompt>"
 ---
 
 # OpenAI Codex CLI Integration
 
-Use the Codex CLI to run a prompt on an OpenAI model. It suits coding tasks, reviews, analysis and writing. Supports local execution and cloud mode with parallel experimentation.
+Use the Codex CLI to run a prompt on an OpenAI model. It suits coding tasks, reviews, analysis and writing, and it can generate and edit images. Supports local execution and cloud mode with parallel experimentation.
 
 ## Basic Usage
 
@@ -47,6 +47,7 @@ If this prints nothing, run `codex debug models` alone to see the error.
 | Writing, hard reasoning, review | newest Astra | `high` |
 | Everyday code and analysis | newest Sol | `medium` |
 | Quick and simple | newest Luna | `low` |
+| Image generation and editing | newest Astra | `low` |
 
 If a family in this table is no longer listed, choose from the descriptions in the list.
 
@@ -87,15 +88,52 @@ codex exec --sandbox workspace-write "Fix all TypeScript errors in src/"
 
 ## Image/Design Input
 
-Codex supports image input for UI/design tasks. In interactive mode:
-- **Paste**: Ctrl+V to paste screenshot from clipboard
-- **Drag**: Drag image file into terminal
+Attach image files with `-i`, for example a mockup or a screenshot:
 
 ```bash
-# Start interactive mode for image tasks
-codex
-# Then paste/drag your image and type your prompt
+codex exec "Build this page as a React component" -i mockup.png </dev/null
 ```
+
+- **Put the prompt before `-i`.** `-i` takes several values, so in `codex exec -i mockup.png "prompt"` it takes the prompt as a file name and Codex reports that no prompt was given.
+- For several images, repeat it: `-i a.png -i b.png`. The prompt can call them image 1 and image 2.
+- In interactive mode (`codex`), paste a screenshot with Ctrl+V or drag a file into the terminal.
+
+## Image Generation
+
+Codex has a built-in image tool. It works with the ChatGPT login and needs no `OPENAI_API_KEY`. A run takes about 30-45 seconds.
+
+### Create an image
+
+```bash
+codex exec --sandbox workspace-write -m <model> -c model_reasoning_effort=low "Use your built-in image generation tool to create <description>. Save it as <name>.png in the current directory. Do not draw it with code." </dev/null
+```
+
+- **`--sandbox workspace-write`** lets Codex copy the image into the current directory.
+- **"Do not draw it with code"** stops Codex from making the picture with SVG or a script.
+- **Shape:** say it in the prompt, as in "a wide 16:9 landscape banner". The default is square, about 1254x1254. The tool picks the exact pixel size, so resize afterwards if the size matters.
+- **Transparency:** ask for "a genuinely transparent background". The PNG then has a real alpha channel.
+- **Reference images:** attach them with `-i` and say what each one is for, as in "image 1 is the character, image 2 is the object".
+
+### Keep iterating on an image
+
+Codex prints `session id: <SESSION_ID>` at the start of a run, on stderr, so do not send stderr to `/dev/null`. Resume that session to change the image it made:
+
+```bash
+codex exec resume <SESSION_ID> -c 'sandbox_mode="workspace-write"' -m <model> -c model_reasoning_effort=low "Edit the image you just made: <change>. Keep everything else identical. Save it as <name>-v2.png; do not overwrite earlier files." </dev/null
+```
+
+- **`resume` has no `--sandbox` flag.** Set the sandbox with `-c 'sandbox_mode="workspace-write"'`.
+- **`-i` works here too**, to bring a new image into the edit.
+- **`resume --last`** picks the newest session started in the current directory. Use the ID when more than one session may be running there.
+- **Lost the ID?** It is the folder name under `~/.codex/generated_images/`, which also keeps the original of every image.
+
+To change an image that did not come from a Codex session, start a new one and attach the file:
+
+```bash
+codex exec --sandbox workspace-write -m <model> -c model_reasoning_effort=low "Edit the attached image with your built-in image generation tool: <change>. Keep everything else identical. Save it as <name>-v2.png; do not overwrite the original. Do not draw it with code." -i <name>.png </dev/null
+```
+
+**Every edit redraws the whole image.** Pose and layout hold well, but colors shift a little each time, and the shifts can add up. Save each version under a new name. If the image drifts, go back to an earlier version and ask for all the changes in one edit.
 
 ## Cloud Execution (Parallel Experimentation)
 
@@ -116,6 +154,7 @@ codex cloud
 Invoke this command when:
 - Running **parallel experiments** with best-of-N (cloud mode)
 - Working with **UI mockups or screenshots** for design-to-code
+- **Generating or editing an image**: an illustration, a photo-style picture, a banner, a transparent cutout
 - Delegating a task to run **asynchronously in the cloud**
 - Wanting an **OpenAI model** for a coding task, a second opinion or a piece of writing
 - Need tasks to run in **isolated sandboxes**
@@ -130,6 +169,7 @@ Invoke this command when:
 4. Use the Bash tool to execute the command, with a generous timeout at high effort
 5. Return Codex's response and name the model and effort used
 6. Summarize key outputs if the response is long, except for writing: return drafts in full
+7. After an image run, open the file with the Read tool and check it against the request. Then give the user the full file path and the session ID, so that they can ask for changes
 
 ## Output Handling
 
@@ -144,10 +184,10 @@ codex exec --json "Analyze dependencies"
 ## Important Notes
 
 - Codex runs inside your Git repository by default
-- The prompt, and any file Codex reads, is sent to OpenAI
+- The prompt, any file Codex reads and any image you attach are sent to OpenAI
 - `codex exec` is read-only by default; add `--sandbox workspace-write` to let it edit files in the workspace
 - Cloud mode runs in isolated sandboxes - safe for risky experiments
-- Image paste works in interactive mode, not in `exec`
+- Pasting an image works only in interactive mode; with `exec`, attach files with `-i`
 - Results from cloud tasks persist for later review
 
 ## Requirements
