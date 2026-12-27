@@ -59,7 +59,7 @@
     {
       "name": "codex",
       "source": "./commands/codex",
-      "description": "Command: OpenAI Codex CLI integration with local and cloud execution support"
+      "description": "Command: OpenAI Codex CLI integration with local and cloud execution support, plus image generation and editing"
     },
     {
       "name": "memory-compact",

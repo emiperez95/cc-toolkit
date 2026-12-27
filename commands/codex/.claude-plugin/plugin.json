@@ -1,7 +1,7 @@
 {
   "name": "codex-command",
-  "version": "1.1.0",
-  "description": "OpenAI Codex CLI integration - choose the model and effort, with local and cloud execution support",
+  "version": "1.2.0",
+  "description": "OpenAI Codex CLI integration - choose the model and effort, generate and edit images, with local and cloud execution support",
   "author": {
     "name": "Emiliano Perez"
   },
@@ -12,6 +12,7 @@
     "openai",
     "gpt",
     "coding",
+    "image-generation",
     "cloud"
   ]
 }
